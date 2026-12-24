@@ -62,7 +62,7 @@ final class Walls {
 
 	private void light(int part) {
 		int base = clamp(front.lightlevel);
-		rel = foggy ? 0 : side.line.dx == 0 ? 8 : side.line.dy == 0 ? -8 : 0;
+		rel = foggy ? 0 : side.line.dx == 0 ? 16 : side.line.dy == 0 ? -16 : 0;
 		light = clamp(foggy ? base : base + side.light + side.partLight[part]);
 		if (base >= 253) rel = 0;
 		else if (light - rel > 256) rel = 256 - light + rel;
@@ -157,6 +157,7 @@ final class Walls {
 		if (peg) top += fit.height - (ceilRef - floorRef) - vOffset;
 		Face f = quad(new Skin(t, 0, Skin.Style.SOLID, 0), tl, tr, bl, br, fit, fit.x(side.offsetX[part]), top);
 		if (f == null) return;
+		f.bits |= Face.OPAQUE;
 		if (part == Side.MID && side.line.special == 182 && side == side.line.front) {
 			shade(f, light, rel, front.lightColor, front.fadeColor, front.fogDensity);
 			gates.accept(new Gate(side.line, f, true));
@@ -229,6 +230,7 @@ final class Walls {
 				Texture t = top;
 				if (t == null && around == null && (fc.sloped() || bc.sloped()) && !sky(front, Sector.CEILING) && !sky(back, Sector.CEILING)) t = looks.flat(front.surface[Sector.CEILING].texture);
 				if (t != null) part(Side.TOP, t, !line.is(Line.PEG_TOP), crefz, texZ(back, Sector.CEILING), fch1, fch2, b1, b2, 0);
+				else if (around == null) flood(back, Sector.CEILING, fch1, fch2, b1, b2);
 			}
 		}
 		if (portal) {
@@ -253,7 +255,82 @@ final class Walls {
 			if (t != null) part(Side.BOTTOM, t, line.is(Line.PEG_BOTTOM), texZ(back, Sector.FLOOR), frefz, bfh1, bfh2, ffh1, ffh2, frefz - (bothSky ? texZ(back, Sector.CEILING) : crefz));
 			else if (around == null && (ff.sloped() || bf.sloped()) && !sky(front, Sector.FLOOR) && !sky(back, Sector.FLOOR) && (t = looks.flat(front.surface[Sector.FLOOR].texture)) != null)
 				part(Side.BOTTOM, t, line.is(Line.PEG_BOTTOM), texZ(back, Sector.FLOOR), frefz, bfh1, bfh2, ffh1, ffh2, frefz - crefz);
+			else if (around == null) flood(back, Sector.FLOOR, bfh1, bfh2, ffh1, ffh2);
 		}
+	}
+
+	// ---- walls without a texture, ported from hw_renderhacks.cpp ----
+
+	/** Shows the neighbour's floor or ceiling through a step that has no texture. */
+	private void flood(Sector back, int p, double tl, double tr, double bl, double br) {
+		if (sky(back, p)) return;
+		double z = texZ(back, p);
+		if (z == missing(front, p) && covered(front, p, z)) return;
+		Sector.Surface q = back.surface[p];
+		Face f = quad(new Skin(looks.flat(q.texture), 0, Skin.Style.SOLID, 0), tl, tr, bl, br, null, 0, 0);
+		if (f == null) return;
+		f.bits |= Face.OPAQUE | Face.FLOOD;
+		f.flood = z;
+		shade(f, q.absoluteLight ? q.light : clamp(back.lightlevel + q.light), 0, back.lightColor, back.fadeColor, back.fogDensity);
+		out.accept(f);
+	}
+
+	/** Whether a side has a step towards the other room and no texture for it. */
+	private boolean bare(Side s, Sector other, int p) { return looks.wall(s.texture[p == Sector.FLOOR ? Side.BOTTOM : Side.TOP]) == null && !sky(other, p); }
+
+	/** Whether the plane "a" is further into the room than "b": a higher floor or a lower ceiling. */
+	private static boolean inside(int p, double a, double b) { return p == Sector.FLOOR ? a > b : a < b; }
+
+	/** The innermost neighbouring floor or ceiling next to a step without texture, or NaN. */
+	private double missing(Sector s, int p) {
+		double best = Double.NaN;
+		for (Line l : s.lines) if (l.back != null && l.front.sector != l.back.sector) {
+			Side mine = l.front.sector == s ? l.front : l.back;
+			Sector o = (mine == l.front ? l.back : l.front).sector;
+			if (inside(p, texZ(o, p), texZ(s, p)) && bare(mine, o, p) && (Double.isNaN(best) || inside(p, texZ(o, p), best))) best = texZ(o, p);
+		}
+		return best;
+	}
+
+	/** DoOneSectorLower and DoOneSectorUpper: the hole is closed all around by rooms of the height "z", so it gets a lid there. */
+	private boolean covered(Sector s, int p, double z) {
+		java.util.Set<Sector> seen = new java.util.HashSet<>(List.of(s));
+		java.util.ArrayDeque<Sector> open = new java.util.ArrayDeque<>(seen);
+		while (!open.isEmpty()) {
+			Sector x = open.pop();
+			for (Line l : x.lines) {
+				if (l.back == null) return false;
+				Side mine = l.front.sector == x ? l.front : l.back;
+				Sector o = (mine == l.front ? l.back : l.front).sector;
+				if (o == x || seen.contains(o)) continue;
+				if (o.plane(p).sloped() || inside(p, texZ(o, p), z)) return false;
+				if (texZ(o, p) == z) {
+					if (looks.wall(mine.texture[p == Sector.FLOOR ? Side.BOTTOM : Side.TOP]) != null) return false;
+					continue;
+				}
+				seen.add(o);
+				open.add(o);
+			}
+		}
+		return true;
+	}
+
+	/** The lids that "covered" finds for a room: per plane the neighbour it comes from, or null. */
+	Sector[] lids(Sector s) {
+		Sector[] r = new Sector[2];
+		for (int p = 0; p < 2; p++) {
+			// shortcut: a room inside a deeper hole only gets a lid when it has such a step itself, follow the whole hole if a picture ever shows one.
+			double z = missing(s, p);
+			if (Double.isNaN(z) || !covered(s, p, z)) continue;
+			for (Line l : s.lines) if (l.back != null) for (Sector o : new Sector[] {l.front.sector, l.back.sector}) if (o != s && texZ(o, p) == z) r[p] = o;
+		}
+		return r;
+	}
+
+	void lid(Bsp.Leaf leaf, Sector from, int p, Consumer<Face> out) {
+		this.out = out;
+		Sector.Surface q = from.surface[p];
+		flat(leaf, from.plane(p), q, p == Sector.FLOOR, q.absoluteLight ? q.light : clamp(from.lightlevel + q.light), from.lightColor, from, null);
 	}
 
 	private void skyTop(Sector back, Line line, double bch1, double bch2, double bfh1, double bfh2, double fch1, double fch2, Texture mid, Texture low) {
@@ -536,6 +613,7 @@ final class Walls {
 			f.with(x, y, p.z(x, y), q.scaleX * ((x * cos + y * sin + q.panX) / w), q.scaleY * ((x * sin - y * cos + q.panY) / h));
 		}
 		if (clear) f.color = r.alpha << 24;
+		else f.bits |= Face.OPAQUE;
 		if (clear && t != null && looks.soft(t)) f.bits |= Face.SOFT;
 		if (looks.defs.warped.contains(t)) f.bits |= Face.WARP;
 		shade(f, light, 0, color, mist ? 0 : fog.fadeColor, mist ? 0 : fog.fogDensity);

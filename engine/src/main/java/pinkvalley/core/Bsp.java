@@ -67,6 +67,57 @@ public final class Bsp {
 		return b;
 	}
 
+	/** The nodes that came with the map, as GZDoom uses them (LoadZNodes). Null when the map has none it could use. */
+	public static Bsp read(byte[] d, LevelMap map) {
+		if (d == null || d.length < 4) return null;
+		int type = switch (new String(d, 0, 4, java.nio.charset.StandardCharsets.ISO_8859_1)) {
+			case "XGLN" -> 1;
+			case "XGL2" -> 2;
+			case "XGL3" -> 3;
+			default -> 0;
+		};
+		if (type == 0) return null;
+		var b = java.nio.ByteBuffer.wrap(d, 4, d.length - 4).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+		int old = b.getInt(), fresh = b.getInt();
+		if (old > map.vertices.length) return null;
+		double[] x = new double[old + fresh], y = new double[old + fresh];
+		for (int i = 0; i < x.length; i++) {
+			x[i] = i < old ? map.vertices[i].x : b.getInt() / 65536.0;
+			y[i] = i < old ? map.vertices[i].y : b.getInt() / 65536.0;
+		}
+		Bsp r = new Bsp();
+		int[] count = new int[b.getInt()];
+		for (int i = 0; i < count.length; i++) count[i] = b.getInt();
+		b.getInt();
+		for (int n : count) {
+			Leaf l = new Leaf();
+			l.outline = new double[2 * n];
+			for (int i = 0; i < n; i++) {
+				int v = b.getInt();
+				b.getInt();
+				int line = type >= 2 ? b.getInt() : b.getShort() == -1 ? -1 : b.getShort(b.position() - 2) & 0xffff, side = b.get();
+				// Stored clockwise, wanted the other way round.
+				l.outline[2 * (n - 1 - i)] = x[v];
+				l.outline[2 * (n - 1 - i) + 1] = y[v];
+				if (l.sector == null && line != -1) l.sector = (side == 0 ? map.lines[line].front : map.lines[line].back).sector;
+			}
+			r.leaves.add(l);
+		}
+		r.nodes = b.getInt();
+		r.parts = new double[4 * r.nodes];
+		r.children = new int[2 * r.nodes];
+		for (int i = 0; i < r.nodes; i++) {
+			for (int k = 0; k < 4; k++) r.parts[4 * i + k] = type == 3 ? b.getInt() / 65536.0 : b.getShort();
+			b.position(b.position() + 16);
+			for (int k = 0; k < 2; k++) {
+				int c = b.getInt();
+				r.children[2 * i + k] = c < 0 ? ~(c & 0x7fffffff) : c;
+			}
+		}
+		r.root = r.nodes > 0 ? r.nodes - 1 : ~0;
+		return r;
+	}
+
 	private int split(List<Seg> segs, double[] region, List<Leaf> open) {
 		Seg p = choose(segs);
 		if (p == null) return leaf(segs, region, open);

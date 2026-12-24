@@ -40,12 +40,11 @@ public final class Texture {
 			if (top != null) image.top = top;
 			return image;
 		}
-		Image only = patches.size() == 1 ? patches.getFirst().source.image() : null;
 		boolean keepIndex = !patches.isEmpty();
 		for (Patch p : patches) keepIndex &= p.source.image().index != null && p.source.lump != null && p.source.lump.archive() == GameData.IWAD;
 		image = new Image(width, height, new int[width * height], keepIndex ? new byte[width * height] : null);
 		for (Patch p : patches) {
-			Image s = only != null ? only : p.source.image();
+			Image s = p.source.image();
 			boolean turned = p.rotate % 180 != 0;
 			int w = turned ? s.height : s.width, h = turned ? s.width : s.height;
 			for (int y = Math.max(0, -p.y); y < h && y + p.y < height; y++) {

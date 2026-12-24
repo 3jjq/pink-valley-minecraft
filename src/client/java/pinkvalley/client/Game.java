@@ -49,8 +49,7 @@ public final class Game implements AutoCloseable {
 	Game(Original original, String map) {
 		this.original = original;
 		painter = new Painter(original.looks);
-		Globals.players[0] = null;
-		show(Level.open(original.data, original.maps, map, original.maps.skills.getFirst(), this::problem));
+		open(map);
 	}
 
 	public Level level() { return level; }
@@ -105,8 +104,8 @@ public final class Game implements AutoCloseable {
 		double t = Math.clamp(waiting / TIC, 0, 1);
 		scene.begin(t);
 		try {
-			View v = scene.view(turn, tilt);
-			painter.draw(scene, v, scene.things.hands(Globals.players[0], t, width, height), width, height, t);
+			View v = camera != null ? camera : scene.view(turn, tilt);
+			painter.draw(scene, v, camera != null ? null : scene.things.hands(Globals.players[0], t, width, height), width, height, t);
 		} finally {
 			scene.finish();
 		}
@@ -119,7 +118,13 @@ public final class Game implements AutoCloseable {
 		Globals.players[0].mo.angle = yaw;
 		Globals.players[0].mo.pitch = pitch;
 	}
-	public void go(String map) { level.leaveTo = map; }
+	/** A camera that replaces the player's eyes. */
+	public View camera;
+	/** Starts a new game in any level. */
+	public void open(String map) {
+		Globals.players[0] = null;
+		show(Level.open(original.data, original.maps, map, original.maps.skills.getFirst(), this::problem));
+	}
 
 	@Override public void close() { painter.close(); }
 }

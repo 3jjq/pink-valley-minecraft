@@ -42,7 +42,7 @@ public final class MapLoader {
 		LevelMap m = new LevelMap(mapName);
 		m.behavior = wad.find("BEHAVIOR");
 		if (m.behavior != null && m.behavior.length == 0) m.behavior = null;
-		build(m);
+		build(m, wad.find("ZNODES"));
 		return m;
 	}
 
@@ -396,7 +396,7 @@ public final class MapLoader {
 		return Double.parseDouble(v);
 	}
 
-	private void build(LevelMap m) {
+	private void build(LevelMap m, byte[] nodes) {
 		m.vertices = vertices.toArray(Vertex[]::new);
 		m.sectors = sectors.toArray(Sector[]::new);
 		m.sides = sides.toArray(Side[]::new);
@@ -422,7 +422,9 @@ public final class MapLoader {
 		}
 		m.lines = out.toArray(Line[]::new);
 		m.sides = sides.toArray(Side[]::new);
-		m.bsp = Bsp.build(m);
+		// Like GZDoom: a line without length makes the stored nodes useless.
+		if (out.size() == lines.size()) m.bsp = Bsp.read(nodes, m);
+		if (m.bsp == null) m.bsp = Bsp.build(m);
 	}
 
 	/** Some editors let lines share a side. The game scrolls and retextures sides one by one, so each line gets its own copy. */

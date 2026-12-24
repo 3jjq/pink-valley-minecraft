@@ -196,7 +196,11 @@ public final class World {
 	private void build(int piece, Consumer<Face> out, Consumer<Walls.Gate> gates) {
 		if (piece >= sides.length) {
 			List<Bsp.Leaf> l = leaves[piece - sides.length];
-			if (l != null) for (Bsp.Leaf i : l) walls.leaf(i, out);
+			if (l == null) return;
+			for (Bsp.Leaf i : l) walls.leaf(i, out);
+			// shortcut: only looked up when this room changes, not when a neighbour does, touch the neighbours too if a lid ever goes stale.
+			Sector[] lid = walls.lids(sectors[piece - sides.length]);
+			for (int p = 0; p < 2; p++) if (lid[p] != null) for (Bsp.Leaf i : l) walls.lid(i, lid[p], p, out);
 			return;
 		}
 		Side s = sides[piece];

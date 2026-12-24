@@ -34,6 +34,8 @@ void main() {
 #ifdef NEAR
 	gl_Position.z += Misc.w * gl_Position.w;
 #endif
+	// The filling of a gap lies behind a fence in the same place.
+	if ((int(Light.x * 0.5) & 256) != 0) gl_Position.z -= Misc.w * gl_Position.w;
 	place = Position;
 	uv = UV;
 	color = Color;

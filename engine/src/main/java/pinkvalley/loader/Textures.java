@@ -13,6 +13,8 @@ public final class Textures {
 	public final int[] palette;
 	private final Map<String, List<Texture>> byName = new HashMap<>();
 	private final GameData data;
+	/** Composite textures get their patches last, because later files may replace the patches of earlier ones. */
+	private final List<Runnable> later = new ArrayList<>();
 
 	public Textures(GameData data) {
 		this.data = data;
@@ -22,6 +24,8 @@ public final class Textures {
 		none.width = none.height = 1;
 		none.patches = List.of();
 		for (int a = GameData.IWAD; a <= GameData.PK3; a++) load(a);
+		later.forEach(Runnable::run);
+		later.clear();
 	}
 
 	private Texture add(String name, Texture.Use use, Lump lump) {
@@ -66,7 +70,7 @@ public final class Textures {
 	}
 
 	private void replace(Texture old, Lump l) {
-		Texture n = new Texture(old.id, old.name, Texture.Use.OVERRIDE, palette);
+		Texture n = new Texture(old.id, old.name, old.use, palette);
 		n.lump = l;
 		n.sizeFrom = old;
 		n.worldPanning = true;
@@ -111,8 +115,12 @@ public final class Textures {
 			for (int k = 0; k < c; k++) {
 				int q = o + 22 + 10 * k, num = b.getShort(q + 4) & 0xffff;
 				if (num >= p.getInt(0)) continue;
-				Texture src = patchSource(Wad.name8(pnames, 4 + 8 * num), t);
-				if (src != null) t.patches.add(new Texture.Patch(src, b.getShort(q), b.getShort(q + 2), 0, 0, 1));
+				String patch = Wad.name8(pnames, 4 + 8 * num);
+				int x = b.getShort(q), y = b.getShort(q + 2);
+				later.add(() -> {
+					Texture src = patchSource(patch, t);
+					if (src != null) t.patches.add(new Texture.Patch(src, x, y, 0, 0, 1));
+				});
 			}
 		}
 	}
@@ -120,7 +128,7 @@ public final class Textures {
 	private Texture patchSource(String name, Texture self) {
 		List<Texture> l = byName.getOrDefault(name.toUpperCase(Locale.ROOT), List.of());
 		for (Texture.Use u : new Texture.Use[] {Texture.Use.WALLPATCH, null}) {
-			for (int i = l.size() - 1; i >= 0; i--) if (l.get(i) != self && (u == null || l.get(i).use == u)) return l.get(i);
+			for (int i = l.size() - 1; i >= 0; i--) if (l.get(i) != self && (u == null ? l.get(i).patches == null || l.get(i).id > self.id || !l.get(i).name.equals(self.name) : l.get(i).use == u)) return l.get(i);
 		}
 		Lump lump = data.find(name, Lump.Ns.PATCHES, Lump.Ns.TEXTURES, Lump.Ns.GRAPHICS, Lump.Ns.SPRITES, Lump.Ns.FLATS, Lump.Ns.HIRES);
 		if (lump == null) lump = data.find(name);
@@ -168,7 +176,8 @@ public final class Textures {
 						s.expect(",");
 						int x = s.integer();
 						s.expect(",");
-						int y = s.integer(), flip = 0, rot = 0;
+						int y = s.integer();
+						int flip = 0, rot = 0;
 						if (s.accept("{")) while (!s.accept("}")) {
 							switch (s.next().toLowerCase(Locale.ROOT)) {
 								case "flipx" -> flip ^= 1;
@@ -177,9 +186,12 @@ public final class Textures {
 								default -> throw s.error("unsupported patch property");
 							}
 						}
-						Texture src = patchSource(pn, t);
-						if (src == null) throw s.error("missing patch " + pn);
-						t.patches.add(new Texture.Patch(src, x, y, flip, rot, 1));
+						int f = flip, turn = rot;
+						later.add(() -> {
+							Texture src = patchSource(pn, t);
+							if (src == null) throw new LoadException("Texture " + t.name + " has the missing patch " + pn);
+							t.patches.add(new Texture.Patch(src, x, y, f, turn, 1));
+						});
 					}
 					default -> throw s.error("unknown texture property '" + k + "'");
 				}

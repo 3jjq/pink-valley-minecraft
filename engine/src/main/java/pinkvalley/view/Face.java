@@ -7,6 +7,8 @@ import pinkvalley.core.Plane;
 final class Face {
 	/** Extra bits for the shader, stored with the light. */
 	static final int SOFT = 1, WARP = 2, FOG_WALL = 4, ALPHA_ONLY = 8, COLOR_ONLY = 16, UNLIT = 32, SQUARED = 64;
+	/** OPAQUE: holes in the picture are black. FLOOD: a gap that shows the floor or ceiling at the height "flood". */
+	static final int OPAQUE = 128, FLOOD = 256;
 	/** x y z u v per corner. */
 	static final int STEP = 5;
 
@@ -18,7 +20,7 @@ final class Face {
 	int color = -1;
 	/** 0xRRGGBB, used when "density" is not 0. */
 	int fog;
-	double light = 1, density;
+	double light = 1, density, flood;
 	Plane glowTop, glowBottom;
 	int topColor, bottomColor;
 	double topHeight, bottomHeight;
@@ -53,6 +55,7 @@ final class Face {
 		f.fog = fog;
 		f.light = light;
 		f.density = density;
+		f.flood = flood;
 		f.glowTop = glowTop;
 		f.glowBottom = glowBottom;
 		f.topColor = topColor;
@@ -98,7 +101,7 @@ final class Face {
 		d[o + 8] = Float.floatToRawIntBits((float) density);
 		d[o + 9] = bytes(topColor);
 		d[o + 10] = bytes(bottomColor);
-		d[o + 11] = Float.floatToRawIntBits(topHeight <= 0 ? 1 : (float) ((glowTop.z(c[i], c[i + 1]) - c[i + 2]) / topHeight));
+		d[o + 11] = Float.floatToRawIntBits((bits & FLOOD) != 0 ? (float) flood : topHeight <= 0 ? 1 : (float) ((glowTop.z(c[i], c[i + 1]) - c[i + 2]) / topHeight));
 		d[o + 12] = Float.floatToRawIntBits(bottomHeight <= 0 ? 1 : (float) ((c[i + 2] - glowBottom.z(c[i], c[i + 1])) / bottomHeight));
 	}
 
