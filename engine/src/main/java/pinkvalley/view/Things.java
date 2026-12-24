@@ -420,6 +420,17 @@ public final class Things {
 	/** One layer of the weapon in pixels of the window: x y of four corners, counter-clockwise from the bottom left. */
 	public record Hand(Skin skin, double[] xy, double u1, double u2, int color) {}
 
+	/** A rectangle that needs no camera, for the client's screen coordinates. */
+	public static Mesh screen(double[] xy, double u1, double u2, int color) {
+		Face f = new Face(null, 4);
+		f.bits = Face.UNLIT | Face.SOFT;
+		f.color = color;
+		for (int i = 0; i < 4; i++) f.with(xy[2 * i], 0, xy[2 * i + 1], i == 0 || i == 3 ? u1 : u2, i < 2 ? 1 : 0);
+		Mesh m = new Mesh();
+		f.into(m);
+		return m;
+	}
+
 	public List<Hand> hands(PlayerInfo p, double t, double width, double height) {
 		List<Hand> out = new ArrayList<>();
 		if (p.mo == null) return out;

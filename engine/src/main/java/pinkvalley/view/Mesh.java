@@ -4,7 +4,7 @@ import java.util.Arrays;
 
 /** Corners of triangles as the graphics card gets them. Floats are stored as their bits. */
 public final class Mesh {
-	/** x y z, u v, colour, fog colour, light, fog strength, glow from above and below with their distances. */
+	/** x, height, y, u v, colour, fog colour, light, fog strength, glow from above and below with their distances. */
 	public static final int INTS = 13, BYTES = 4 * INTS;
 
 	public int[] data = new int[INTS * 256];

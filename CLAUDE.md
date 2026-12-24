@@ -11,7 +11,7 @@ Unofficial Fabric port of the GZDoom mod The Pink Valley (Vamvilodon). Goal: a p
 - GPLv3, because parts are ported from GZDoom, and its actor scripts are bundled in `engine/src/main/resources/gzdoom`.
 
 ## Architecture
-- `engine/`: plain Java, never imports Minecraft. Packages `core` (simulation, 35 tics per second), `loader` (files), `script` (ACS, ZScript, DECORATE).
+- `engine/`: plain Java, never imports Minecraft. Packages `core` (simulation, 35 tics per second), `loader` (files), `script` (ACS, ZScript, DECORATE), `view` (level to triangles).
 - `src/client/`: Fabric mod. Rendering, input, sound, menus.
 - `src/gametest/`: client game tests, run in a real Minecraft.
 - The engine loads GZDoom's own `.zs` actor scripts first and the mod's scripts on top, through one parser and interpreter. Functions marked `native` there have to exist in Java.

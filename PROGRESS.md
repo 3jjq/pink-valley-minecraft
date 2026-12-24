@@ -22,3 +22,10 @@
 ## Next step
 1. Renderer (Blaze3D), sound, input
 2. Compare `A_NEW_DAY` and `MONONO` with GZDoom, then stop so the user can play
+
+## Renderer (milestone 2, in progress)
+- Done and tested on all 21 maps (`SceneTest`): `engine` package `view` turns a level into triangles (rooms, sky, sprites, models, wall marks, weapon, mirrors and portals).
+- Written, compiles, **never run yet**: `src/client/.../render/Painter.java`, `Pictures.java` and the shaders in `assets/pinkvalley/shaders/core`. No picture has been looked at.
+- Next: a full-screen play screen (35 tics per second, mouse every frame) that calls `Scene.tick/begin/view/shot/finish` and `Painter.draw`, then a client game test with screenshots of `a_new_day` and `monono` on OpenGL and Vulkan, then GZDoom reference pictures.
+- Still missing in the renderer: mirror shine (GZDoom's own mirror texture), marks that ride along with moving doors, sorting see-through walls by planes.
+- After that: sound, input, HUD and messages, empty dimension. `HAPPY` must not be playable before the changes of section 10 of the mission are in.

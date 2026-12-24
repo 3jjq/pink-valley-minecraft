@@ -89,9 +89,10 @@ final class Face {
 		int[] d = m.room();
 		int o = m.size++ * Mesh.INTS;
 		i *= STEP;
-		for (int k = 0; k < STEP; k++) d[o + k] = Float.floatToRawIntBits((float) c[i + k]);
+		// Height comes second on the graphics card.
+		for (int k = 0; k < STEP; k++) d[o + (k == 1 ? 2 : k == 2 ? 1 : k)] = Float.floatToRawIntBits((float) c[i + k]);
 		d[o + 5] = bytes(color);
-		d[o + 6] = bytes(density == 0 ? 0 : 0xff000000 | fog);
+		d[o + 6] = bytes(density == 0 || fog == 0 ? 0 : 0xff000000 | fog);
 		// The light is below 2, so the bits can sit above it.
 		d[o + 7] = Float.floatToRawIntBits((float) (Math.clamp(light, 0, 1) + 2 * bits));
 		d[o + 8] = Float.floatToRawIntBits((float) density);
