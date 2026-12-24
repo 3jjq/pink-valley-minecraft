@@ -46,6 +46,8 @@ public final class Bsp {
 	private int nodes;
 	public final List<Leaf> leaves = new ArrayList<>();
 	private int root;
+	/** The first line of the map on the same endless line; it decides which way a cut runs (GroupSegPlanes). */
+	private Line[] first;
 
 	public static Bsp build(LevelMap map) {
 		Bsp b = new Bsp();
@@ -58,6 +60,12 @@ public final class Bsp {
 			maxX = Math.max(maxX, Math.max(l.v1.x, l.v2.x));
 			minY = Math.min(minY, Math.min(l.v1.y, l.v2.y));
 			maxY = Math.max(maxY, Math.max(l.v1.y, l.v2.y));
+		}
+		b.first = new Line[map.lines.length];
+		java.util.Map<List<Long>, Line> found = new java.util.HashMap<>();
+		for (Line l : map.lines) {
+			double len = Math.hypot(l.dx, l.dy), s = l.dx < 0 || l.dx == 0 && l.dy < 0 ? -1 : 1, ux = s * l.dx / len, uy = s * l.dy / len;
+			b.first[l.index] = found.computeIfAbsent(List.of(Math.round(ux * 65536), Math.round(uy * 65536), Math.round((l.v1.x * uy - l.v1.y * ux) * 64)), k -> l);
 		}
 		minX -= 64; minY -= 64; maxX += 64; maxY += 64;
 		List<Leaf> open = new ArrayList<>();
@@ -121,13 +129,9 @@ public final class Bsp {
 	private int split(List<Seg> segs, double[] region, List<Leaf> open) {
 		Seg p = choose(segs);
 		if (p == null) return leaf(segs, region, open);
-		double px = p.x1, py = p.y1, len = p.length(), dx = (p.x2 - p.x1) / len, dy = (p.y2 - p.y1) / len;
 		// Use the whole line, not the cut piece, so that rounding errors don't add up.
-		double full = Math.hypot(p.line.dx, p.line.dy), s = p.front ? 1 : -1;
-		dx = s * p.line.dx / full;
-		dy = s * p.line.dy / full;
-		px = p.line.v1.x;
-		py = p.line.v1.y;
+		Line w = first[p.line.index];
+		double full = Math.hypot(w.dx, w.dy), dx = w.dx / full, dy = w.dy / full, px = w.v1.x, py = w.v1.y;
 		List<Seg> right = new ArrayList<>(), left = new ArrayList<>();
 		for (Seg g : segs) {
 			double a = (g.x1 - px) * dy - (g.y1 - py) * dx, b = (g.x2 - px) * dy - (g.y2 - py) * dx;
@@ -151,8 +155,8 @@ public final class Bsp {
 		}
 		parts[4 * n] = px;
 		parts[4 * n + 1] = py;
-		parts[4 * n + 2] = dx;
-		parts[4 * n + 3] = dy;
+		parts[4 * n + 2] = w.dx;
+		parts[4 * n + 3] = w.dy;
 		int r = split(right, clip(region, px, py, dx, dy, 1), open);
 		int l = split(left, clip(region, px, py, dx, dy, -1), open);
 		children[2 * n] = r;
@@ -257,11 +261,23 @@ public final class Bsp {
 		return hit.sideOf(cx, cy) == 0 ? hit.frontSector() : hit.backSector();
 	}
 
+	/** The room of a thing from the map, by Doom's older rule: what lies exactly on a line goes to one side or the other by the line's direction (PointInSectorBuggy). */
+	public Leaf leafOfThing(double x, double y) {
+		int n = root;
+		while (n >= 0) {
+			double nx = parts[4 * n], ny = parts[4 * n + 1], dx = parts[4 * n + 2], dy = parts[4 * n + 3];
+			boolean left = dx == 0 ? x <= nx ? dy > 0 : dy < 0 : dy == 0 ? y <= ny ? dx < 0 : dx > 0 : (y - ny) * dx >= dy * (x - nx);
+			n = children[2 * n + (left ? 1 : 0)];
+		}
+		return leaves.get(~n);
+	}
+
 	public Leaf leafAt(double x, double y) {
 		int n = root;
 		while (n >= 0) {
+			// Whole numbers only, as in GZDoom, so a narrow strip on the left still counts as right.
 			double a = (x - parts[4 * n]) * parts[4 * n + 3] - (y - parts[4 * n + 1]) * parts[4 * n + 2];
-			n = children[2 * n + (a >= 0 ? 0 : 1)];
+			n = children[2 * n + (a > -1 ? 0 : 1)];
 		}
 		return leaves.get(~n);
 	}

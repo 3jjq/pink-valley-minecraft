@@ -68,6 +68,7 @@ public class Level {
 			}
 			if (!s.lines.isEmpty()) s.centerspot = new Vec2((l + r) / 2, (b + t) / 2);
 		}
+		cornerSlopes();
 		slopes();
 		blockmap = new Blockmap(map);
 		floors3d();
@@ -123,6 +124,25 @@ public class Level {
 	}
 
 	// ---- map setup ----
+
+	/** Corner heights tilt triangular rooms (SetSlopesFromVertexHeights). */
+	private void cornerSlopes() {
+		for (Sector s : map.sectors) {
+			if (s.lines.size() != 3) continue;
+			Line l = s.lines.get(0), m = s.lines.get(1);
+			Vertex a = l.v1, b = l.v2, c = m.v1 == a || m.v1 == b ? m.v2 : m.v1;
+			for (int p = 0; p < 2; p++) {
+				double[] z = p == 0 ? new double[] {a.zFloor, b.zFloor, c.zFloor} : new double[] {a.zCeiling, b.zCeiling, c.zCeiling};
+				if (Double.isNaN(z[0]) && Double.isNaN(z[1]) && Double.isNaN(z[2])) continue;
+				for (int i = 0; i < 3; i++) if (Double.isNaN(z[i])) z[i] = s.surface[p].height;
+				Vec3 n = new Vec3(a.x - c.x, a.y - c.y, z[0] - z[2]).cross(new Vec3(b.x - c.x, b.y - c.y, z[1] - z[2]));
+				if (n.x() == 0 && n.y() == 0 && n.z() == 0) continue;
+				n = n.unit();
+				if (n.z() < 0 && p == 0 || n.z() > 0 && p == 1) n = n.times(-1);
+				s.plane(p).set(n.x(), n.y(), n.z(), -n.x() * c.x - n.y() * c.y - n.z() * z[2]);
+			}
+		}
+	}
 
 	private void slopes() {
 		for (Line l : map.lines) {
@@ -382,6 +402,11 @@ public class Level {
 
 	/** One 35th of a second. */
 	public void tick() {
+		for (Actor a : actors()) {
+			a.prev = a.pos;
+			a.prevAngle = a.angle;
+			a.prevPitch = a.pitch;
+		}
 		PlayerInfo p = Globals.players[0];
 		if (p != null && p.mo != null) guard(p.mo, () -> Players.think(p));
 		for (Sector s : map.sectors) s.scrollX = s.scrollY = 0;

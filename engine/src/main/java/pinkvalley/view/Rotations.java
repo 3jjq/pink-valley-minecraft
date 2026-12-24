@@ -61,7 +61,7 @@ public final class Rotations {
 
 	/** Direction 0 to 15 for the angle between the line of sight and the way the actor faces. */
 	static int direction(Frame f, double angle, boolean flipped) {
-		double a = (flipped ? -angle : angle) + 101.25 - (f.same() ? 0 : 11.25);
+		double a = (flipped ? -angle : angle) + 202.5 - (f.same() ? 0 : 11.25);
 		return (int) Math.floor((a % 360 + 360) % 360 / 22.5) & 15;
 	}
 }

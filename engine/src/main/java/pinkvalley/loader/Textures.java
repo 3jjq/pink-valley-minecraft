@@ -28,6 +28,8 @@ public final class Textures {
 		later.clear();
 	}
 
+	private final Map<Lump, Texture> byFile = new HashMap<>();
+
 	private Texture add(String name, Texture.Use use, Lump lump) {
 		Texture t = new Texture(all.size(), name.toUpperCase(Locale.ROOT), use, palette);
 		t.lump = lump;
@@ -199,13 +201,22 @@ public final class Textures {
 		}
 	}
 
+	/** The texture of exactly this file. Pictures of models are in no texture group, so they get their own. */
+	private Texture file(Lump l) {
+		for (Texture t : all) if (t.lump == l) return t;
+		Texture t = new Texture(all.size(), l.path(), Texture.Use.MISC, palette);
+		t.lump = l;
+		all.add(t);
+		return t;
+	}
+
 	/** FTextureManager::CheckForTexture with TryAny and Overridable. Null means "no texture" or missing. */
 	public Texture find(String name, Texture.Use use) {
 		if (name == null || name.isEmpty() || name.equals("-")) return null;
 		String n = name.toUpperCase(Locale.ROOT);
 		if (n.length() > 8) {
 			Lump l = data.path(name);
-			if (l != null) return find(l.name(), use);
+			if (l != null) return byFile.computeIfAbsent(l, this::file);
 			n = n.substring(0, 8);
 		}
 		List<Texture> l = byName.get(n);

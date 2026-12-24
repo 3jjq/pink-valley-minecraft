@@ -55,7 +55,7 @@ public final class PictureTest implements FabricClientGameTest {
 			next[4] = chosen.size() % 4 == 0 ? 25 : chosen.size() % 4 == 2 ? -15 : 0;
 			chosen.add(next);
 		}
-		return chosen;
+		return new ArrayList<>(chosen);
 	}
 
 	@Override public void runTest(ClientGameTestContext c) {
@@ -69,18 +69,22 @@ public final class PictureTest implements FabricClientGameTest {
 			Files.createDirectories(out);
 			for (String map : MAPS) {
 				c.runOnClient(mc -> screen(mc).game().open(map));
-				tics(c, 45);
+				// tools/compare stops the original at the same tic.
+				tics(c, 70 - c.computeOnClient(mc -> screen(mc).game().level().maptime));
 				List<double[]> points = c.computeOnClient(mc -> points(screen(mc).game().level()));
-				Path log = out.resolve(map + ".log");
-				List<Integer> times = !Files.exists(log) ? List.of() : Files.readAllLines(log, java.nio.charset.StandardCharsets.ISO_8859_1).stream().filter(l -> l.startsWith("pvtime ")).map(l -> Integer.parseInt(l.substring(7).strip())).toList();
+				Path more = out.resolve("../tools/compare/points/" + map + ".txt");
+				if (Files.exists(more)) for (String l : Files.readAllLines(more)) points.add(java.util.Arrays.stream(l.split(":")).mapToDouble(Double::parseDouble).toArray());
 				StringBuilder list = new StringBuilder();
 				for (int i = 0; i < points.size(); i++) {
 					double[] p = points.get(i);
 					list.append(String.format(Locale.ROOT, "%.1f:%.1f:%.1f:%.1f:%.1f%n", p[0], p[1], p[2], p[3], p[4]));
-					c.runOnClient(mc -> screen(mc).game().camera = new View(p[0], p[1], p[2], p[3], p[4], 0, 90, null, null, 0, 0));
-					// The moment the reference picture shows, once there is one.
-					int wait = i < times.size() ? times.get(i) + 4 - c.computeOnClient(mc -> screen(mc).game().level().maptime) : 5;
-					tics(c, Math.max(0, wait));
+					c.runOnClient(mc -> {
+						screen(mc).game().camera = new View(p[0], p[1], p[2], p[3], p[4], 0, 90, null, null, 0, 0);
+						var me = pinkvalley.core.Globals.players[0].mo;
+						// Not from inside his own head.
+						me.bINVISIBLE = Math.hypot(me.pos.x() - p[0], me.pos.y() - p[1]) < 40;
+					});
+					c.waitTick();
 					Path shot = c.takeScreenshot(map + "-" + i);
 					Files.move(shot, out.resolve(String.format("%s-%02d-port.png", map, i)), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
 				}

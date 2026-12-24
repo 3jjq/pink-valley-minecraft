@@ -39,7 +39,8 @@ class DefinitionsTest {
 			if (mesh == null) bad.add(m.actor + " mesh " + m.mesh);
 			else new Obj(mesh);
 			if (skin == null) bad.add(m.actor + " skin " + m.skin);
-			else assertNotNull(Image.decode(skin.bytes(), Original.textures().palette, false), m.skin);
+			else assertEquals(skin, Original.textures().find(m.skin, null).lump, m.skin);
+			if (skin != null) assertNotNull(Image.decode(skin.bytes(), Original.textures().palette, false), m.skin);
 		}
 		assertEquals(List.of(), bad);
 	}

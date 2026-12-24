@@ -21,7 +21,7 @@ for f in sorted(os.listdir(out)):
         continue
     name = f[:-4]
     points = open(os.path.join(out, f)).read().split()
-    cmd = "; ".join(f"{k} {v}" for k, v in settings.items()) + "; wait 70; "
+    cmd = "; ".join(f"{k} {v}" for k, v in settings.items()) + "; wait 90; "
     for i, p in enumerate(points):
         # A full path, because GZDoom would add its own folder.
         shot = os.path.join(out, f"{name}-{i:02}-gzdoom.png").replace("\\", "/")

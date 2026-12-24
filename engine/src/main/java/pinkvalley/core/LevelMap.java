@@ -16,8 +16,10 @@ public final class LevelMap {
 		this.name = name;
 	}
 
-	public Sector sectorAt(double x, double y) {
-		Bsp.Leaf l = bsp.leafAt(x, y);
+	public Sector sectorAt(double x, double y) { return sector(bsp.leafAt(x, y), x, y); }
+	Sector sectorOfThing(double x, double y) { return sector(bsp.leafOfThing(x, y), x, y); }
+
+	private Sector sector(Bsp.Leaf l, double x, double y) {
 		if (l.sector != null) return l.sector;
 		// Behind the walls the nearest room counts, because GZDoom's nodes know no empty space either.
 		if (l.nearest == null) {

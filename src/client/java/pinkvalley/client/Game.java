@@ -101,7 +101,7 @@ public final class Game implements AutoCloseable {
 	}
 
 	public Painter draw(int width, int height) {
-		double t = Math.clamp(waiting / TIC, 0, 1);
+		double t = camera != null ? 1 : Math.clamp(waiting / TIC, 0, 1);
 		scene.begin(t);
 		try {
 			View v = camera != null ? camera : scene.view(turn, tilt);

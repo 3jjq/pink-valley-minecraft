@@ -9,7 +9,7 @@ import java.util.List;
 final class Move {
 	private Move() {}
 
-	static final int ONLY_SPAWN_POS = 1, SAME_SECTOR = 2, RESTRICT_3D = 8;
+	static final int ONLY_SPAWN_POS = 1, SAME_SECTOR = 2, ONLY_3D = 4, RESTRICT_3D = 8;
 	static final double EPSILON = 1 / 65536.0, FRICTION = 0xe800 / 65536.0, FRICTION_FLY = 0xeb00 / 65536.0;
 		/** A special line or portal the last check ran into, seen from the new and the old place. */
 	private record Hit(Line line, Vec2 to, Vec2 from) {}
@@ -66,7 +66,7 @@ final class Move {
 		tm.pos = a.pos;
 		floorCeiling(tm, (flags & SAME_SECTOR) != 0 ? a.curSector : a.level.sectorAt(a.pos.x(), a.pos.y()), flags);
 		// At its spawn position only the place itself counts, not what the edges of the box touch.
-		if (!spawn) edges(tm);
+		if (!spawn) edges(tm, flags);
 		a.floorZ = tm.floorz;
 		a.dropoffZ = tm.dropoffz;
 		a.ceilingZ = tm.ceilingz;
@@ -77,12 +77,12 @@ final class Move {
 	}
 
 	/** Narrows floor and ceiling down to what the whole box touches. */
-	private static void edges(FCheckPosition tm) {
+	private static void edges(FCheckPosition tm, int flags) {
 		double x = tm.pos.x(), y = tm.pos.y(), r = tm.thing.radius;
 		for (Line l : tm.thing.level.blockmap.lines(x, y, r)) {
 			if (l.back == null || !l.cuts(x, y, r)) continue;
 			Vec2 ref = refPoint(l, tm.pos.xy());
-			Opening o = Opening.of(tm.thing, l, ref.x(), ref.y(), tm.pos.xy());
+			Opening o = Opening.of(tm.thing, l, ref.x(), ref.y(), tm.pos.xy(), flags);
 			if (o.top < tm.ceilingz) {
 				tm.ceilingz = o.top;
 				tm.ceilingsector = o.topsec;

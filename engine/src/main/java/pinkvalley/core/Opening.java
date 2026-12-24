@@ -9,7 +9,10 @@ final class Opening {
 	F3DFloor topffloor, bottomffloor;
 
 	/** "thing" may be null, then 3D floors don't count. "ref" decides between floors of equal height. */
-	static Opening of(Actor thing, Line l, double x, double y, Vec2 ref) {
+	static Opening of(Actor thing, Line l, double x, double y, Vec2 ref) { return of(thing, l, x, y, ref, 0); }
+
+	/** "flags" as for Move.findFloorCeiling. */
+	static Opening of(Actor thing, Line l, double x, double y, Vec2 ref, int flags) {
 		Opening o = new Opening();
 		if (l.back == null) return o;
 		Sector f = l.front.sector, b = l.back.sector;
@@ -28,12 +31,16 @@ final class Opening {
 		o.floorpic = o.bottomsec.surface[0].texture;
 		o.frontfloor = f.floorplane;
 		o.backfloor = b.floorplane;
-		if (thing != null && (!f.ffloors.isEmpty() || !b.ffloors.isEmpty())) o.ffloors(thing, f, b, x, y);
+		if ((flags & Move.ONLY_3D) != 0) {
+			o.top = o.lowfloor = 32767;
+			o.bottom = -32768;
+		}
+		if (thing != null && (!f.ffloors.isEmpty() || !b.ffloors.isEmpty())) o.ffloors(thing, f, b, x, y, (flags & Move.RESTRICT_3D) != 0);
 		o.range = o.top - o.bottom;
 		return o;
 	}
 
-	private void ffloors(Actor thing, Sector f, Sector b, double x, double y) {
+	private void ffloors(Actor thing, Sector f, Sector b, double x, double y, boolean restrict) {
 		double bot = thing.pos.z(), tp = bot + thing.height;
 		double[] low = {f.floorplane.z(x, y), b.floorplane.z(x, y)};
 		for (int j = 0; j < 2; j++) {
@@ -48,7 +55,7 @@ final class Opening {
 					topsec = s;
 					topffloor = r;
 				}
-				if (d1 <= d2) {
+				if (d1 <= d2 && (!restrict || bot >= ft)) {
 					if (ft > bottom) {
 						bottom = ft;
 						floorpic = r.topSurface.texture;

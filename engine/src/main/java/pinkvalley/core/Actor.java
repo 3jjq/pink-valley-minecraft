@@ -113,7 +113,8 @@ public class Actor extends Actions {
 		a.sprite = st.sprite;
 		a.frame = Math.max(0, st.frame);
 		a.bBRIGHT = st.bright;
-		a.link();
+		if (mapThing && !(a.bFIXMAPTHINGPOS && a.offLines())) a.link(level.map.sectorOfThing(x, y));
+		else a.link();
 		Sector s = a.curSector;
 		a.dropoffZ = a.floorZ = s.floorplane.z(x, y);
 		a.ceilingZ = s.ceilingplane.z(x, y);
@@ -160,7 +161,7 @@ public class Actor extends Actions {
 			a.bNOGRAVITY = true;
 			a.gravity = 0;
 		}
-		Move.findFloorCeiling(a, Move.SAME_SECTOR | Move.RESTRICT_3D);
+		Move.findFloorCeiling(a, Move.SAME_SECTOR | Move.ONLY_3D | Move.RESTRICT_3D);
 		if (!a.bARGSDEFINED) {
 			a.special = t.special;
 			System.arraycopy(t.args, 0, a.args, 0, 5);
@@ -355,14 +356,32 @@ public class Actor extends Actions {
 	/** Gravity that pulls at this actor, in map units per tic. */
 	double pull() { return level.gravity * curSector.gravity * gravity * 0.00125; }
 
+	/** Moves a thing out of the walls it stands in (FixMapthingPos). */
+	private boolean offLines() {
+		Sector start = level.map.sectorOfThing(pos.x(), pos.y());
+		boolean moved = false;
+		for (Line l : level.blockmap.lines(pos.x(), pos.y(), 0)) {
+			if (l.back != null && (l.front.sector == l.back.sector || l.front.sector.floorplane.same(l.back.sector.floorplane) && l.front.sector.ceilingplane.same(l.back.sector.ceilingplane))) continue;
+			if (pos.x() + radius <= l.left() || pos.x() - radius >= l.right() || pos.y() + radius <= l.bottom() || pos.y() - radius >= l.top()) continue;
+			double len = Math.hypot(l.dx, l.dy), d = Math.abs((pos.x() - l.v1.x) * l.dy - (pos.y() - l.v1.y) * l.dx) / len;
+			if (d >= radius) continue;
+			double s = (l.back != null && l.back.sector == start ? -1 : 1) * (radius - d) / len;
+			pos = new Vec3(pos.x() + s * l.dy, pos.y() - s * l.dx, pos.z());
+			moved = true;
+		}
+		return moved;
+	}
+
 	void unlink() {
 		for (Sector s : touching) s.touching.remove(this);
 		touching = List.of();
 		level.blockmap.unlink(this);
 	}
 
-	void link() {
-		curSector = level.sectorAt(pos.x(), pos.y());
+	void link() { link(level.sectorAt(pos.x(), pos.y())); }
+
+	private void link(Sector s) {
+		curSector = s;
 		if (!bNOSECTOR) {
 			touching = new ArrayList<>();
 			touching.add(curSector);
@@ -370,7 +389,7 @@ public class Actor extends Actions {
 				if (!touching.contains(l.front.sector)) touching.add(l.front.sector);
 				if (l.back != null && !touching.contains(l.back.sector)) touching.add(l.back.sector);
 			}
-			for (Sector s : touching) s.touching.add(this);
+			for (Sector t : touching) t.touching.add(this);
 		}
 		if (!bNOBLOCKMAP) level.blockmap.link(this);
 	}
