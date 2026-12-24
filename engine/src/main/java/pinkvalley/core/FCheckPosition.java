@@ -10,4 +10,6 @@ public class FCheckPosition {
 	public int floorterrain, portalgroup, pushTime;
 	public boolean touchmidtex, abovemidtex, floatok, fromPMove, doRipping, portalstep;
 	public Line ceilingline;
+	/** Actors a ripping missile already went through on this move. */
+	final java.util.Set<Actor> ripped = new java.util.HashSet<>();
 }

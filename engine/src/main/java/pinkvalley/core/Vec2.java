@@ -16,4 +16,5 @@ public record Vec2(double x, double y) {
 	/** Direction in degrees. */
 	public double angle() { return Math.toDegrees(Math.atan2(y, x)); }
 	public static Vec2 polar(double angle, double length) { double r = Math.toRadians(angle); return new Vec2(length * Math.cos(r), length * Math.sin(r)); }
+	public Vec3 at(double z) { return new Vec3(x, y, z); }
 }

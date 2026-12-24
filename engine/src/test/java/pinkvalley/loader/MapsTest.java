@@ -38,7 +38,7 @@ class MapsTest {
 				if (len < 1) continue;
 				double nx = l.dy / len * 0.05, ny = -l.dx / len * 0.05, mx = l.v1.x + l.dx * 0.51, my = l.v1.y + l.dy * 0.51;
 				checked++;
-				if (m.sectorAt(mx + nx, my + ny) != l.frontSector() || m.sectorAt(mx - nx, my - ny) != l.backSector()) wrong++;
+				if (m.bsp.leafAt(mx + nx, my + ny).sector != l.frontSector() || m.bsp.leafAt(mx - nx, my - ny).sector != l.backSector()) wrong++;
 			}
 			double area = 0;
 			for (Bsp.Leaf f : m.bsp.leaves) if (f.sector != null) area += area(f.outline);

@@ -887,12 +887,27 @@ final class Compiler {
 		return null;
 	}
 
+	/** Notes who uses a native field that has no Java field yet; it would always read as zero. */
+	private void noteField(FieldInfo f) {
+		if (f.ownerJava() != null || scripts.missingFields.isEmpty() || !f.jname().startsWith("f_")) return;
+		String k = scripts.missingFields.get(f.owner().packageName() + "." + f.owner().displayName() + "." + f.jname().substring(2));
+		if (k != null) scripts.missing.get(k).add(where);
+	}
+
 	private Node staticField(FieldInfo f) {
+		noteField(f);
 		return place(f.type(), new Place() {
 			@Override void prepare() {}
-			@Override void load() { cb.getstatic(f.owner(), f.jname(), T.desc(f.jtype())); fromJava(f.jtype(), f.type()); }
+			@Override void load() { cb.getstatic(f.owner(), f.jname(), T.desc(f.jtype())); live(f.type(), f.jtype()); fromJava(f.jtype(), f.type()); }
 			@Override void store() { toJava(f.type(), f.jtype()); cb.putstatic(f.owner(), f.jname(), T.desc(f.jtype())); }
 		});
+	}
+
+	/** Replaces a reference to something destroyed with null. */
+	private void live(T t, Class<?> j) {
+		if (t.k() != K.OBJ || !ZObject.class.isAssignableFrom(j)) return;
+		cb.invokestatic(RT, "live", MethodTypeDesc.of(T.desc(ZObject.class), T.desc(ZObject.class)));
+		if (j != ZObject.class) cb.checkcast(T.desc(j));
 	}
 
 	private Node defaultOf(Node o) {
@@ -923,6 +938,7 @@ final class Compiler {
 		FieldInfo f = o.t.c().field(n);
 		if (f == null) return null;
 		if (f.isStatic()) return staticField(f);
+		noteField(f);
 		ClassDesc jd = T.desc(f.jtype());
 		if (f.bit() != null) return place(T.BOOL, new Place() {
 			{ slots = 1; }
@@ -936,7 +952,7 @@ final class Compiler {
 		return place(f.type(), new Place() {
 			{ slots = 1; }
 			@Override void prepare() { receiver(o, f.owner(), f.ownerJava()); }
-			@Override void load() { cb.getfield(f.owner(), f.jname(), jd); fromJava(f.jtype(), f.type()); }
+			@Override void load() { cb.getfield(f.owner(), f.jname(), jd); live(f.type(), f.jtype()); fromJava(f.jtype(), f.type()); }
 			@Override void store() { toJava(f.type(), f.jtype()); cb.putfield(f.owner(), f.jname(), jd); }
 		});
 	}
@@ -1025,7 +1041,7 @@ final class Compiler {
 			return place(e, new Place() {
 				{ slots = 2; }
 				@Override void prepare() { o.emit.run(); i.emit.run(); }
-				@Override void load() { cb.arrayLoad(arrayKind(e)); }
+				@Override void load() { cb.arrayLoad(arrayKind(e)); live(e, e.java()); }
 				@Override void store() { cb.arrayStore(arrayKind(e)); }
 			});
 		}
@@ -1034,7 +1050,7 @@ final class Compiler {
 			return place(e, new Place() {
 				{ slots = 2; }
 				@Override void prepare() { o.emit.run(); i.emit.run(); }
-				@Override void load() { cb.invokevirtual(LIST, "get", MethodTypeDesc.of(CD_Object, CD_int)); unbox(e); }
+				@Override void load() { cb.invokevirtual(LIST, "get", MethodTypeDesc.of(CD_Object, CD_int)); unbox(e); live(e, e.java()); }
 				@Override void store() { box(e); cb.invokevirtual(LIST, "set", MethodTypeDesc.of(CD_Object, CD_int, CD_Object)).pop(); }
 			});
 		}

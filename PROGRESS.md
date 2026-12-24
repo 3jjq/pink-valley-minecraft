@@ -11,12 +11,14 @@
 | All DECORATE and ZScript of the mod (579 classes) and of GZDoom (713) parse | passed (`ParserTest`) |
 | Title button, notice, missing files, damaged files | passed (`MenuTest`) |
 
-Scripts are only parsed so far, not run. ACS is analysed (see the audit) but has no interpreter yet.
+**Milestone 2 (`A_NEW_DAY` and `MONONO` playable): in progress.** The simulation runs, nothing is drawn yet.
+
+| Check | Result |
+|---|---|
+| Scripts of GZDoom and the mod compile to Java classes | passed (`CompileTest`) |
+| Every map runs 20 seconds with a player who walks, shoots and uses things, without errors or unknown specials | passed (`PlayTest`), 0.9 ms per tic at most |
+| Running 16.67, walking 8.33, strafing 13.33, diagonal 21.34, eyes at 41, jump 36 high | passed (`MoveTest`) |
 
 ## Next step
-Milestone 2, in this order:
-1. Class builder and interpreter for ZScript/DECORATE (`script`)
-2. ACS interpreter (70 opcodes, 10 functions, about 45 line specials)
-3. Movement and collision (`core`) with the movement tests from section 11
-4. Renderer, sound, input
-5. `A_NEW_DAY` and `MONONO`, compare with GZDoom, then stop so the user can play
+1. Renderer (Blaze3D), sound, input
+2. Compare `A_NEW_DAY` and `MONONO` with GZDoom, then stop so the user can play

@@ -33,6 +33,9 @@ public final class State {
 		}
 	}
 
+	public boolean InStateSequence(State base) { return pinkvalley.core.Actor.InStateSequence(this, base); }
+	public boolean ValidateSpriteFrame() { return true; }
+
 	public boolean hasAction() { return actionId >= 0; }
 	/** Tics() is random when the script gives a range. */
 	public int duration() { return ticsMax < 0 ? tics : Rng.random("statetics", tics, ticsMax); }

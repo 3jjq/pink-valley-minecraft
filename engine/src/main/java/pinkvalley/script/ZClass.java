@@ -174,7 +174,15 @@ public final class ZClass {
 
 	/** The object that holds the values of the Default block. Spawning copies it. */
 	public ZObject defaults() {
-		if (defaults == null) defaults = Defaults.build(this);
+		if (defaults == null) {
+			defaults = Defaults.build(this);
+			if (defaults instanceof pinkvalley.core.Actor a) {
+				a.spawnState = findState("spawn", false);
+				a.seeState = findState("see", false);
+				a.meleeState = findState("melee", false);
+				a.missileState = findState("missile", false);
+			}
+		}
 		return defaults;
 	}
 
@@ -192,6 +200,18 @@ public final class ZClass {
 			l = l.substring(0, dot);
 		}
 	}
+
+	/** Whether this class or a parent has a label that begins like this. */
+	public boolean hasLabel(String start) {
+		for (ZClass z = this; z != null; z = z.parent) {
+			scripts.buildStates(z);
+			for (String l : z.labels.keySet()) if (l.startsWith(start)) return true;
+		}
+		return false;
+	}
+
+	/** The state some places after another one, if this class wrote it. */
+	public State ownState(State s, int skip) { return s == null || s.owner != this ? null : s.plus(skip); }
 
 	/** The class to spawn for this one. */
 	public ZClass replacement() {

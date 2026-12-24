@@ -49,4 +49,20 @@ public class ZObject implements Cloneable {
 	}
 
 	public void OnDestroy() {}
+
+	// Global functions of the scripts.
+	public static void ThrowAbortException(String f, Object[] args) { throw new IllegalStateException(pinkvalley.script.Rt.format(f, args)); }
+	public static void MarkSound(String s) {}
+	/** The skills of the PK3 leave everything else at its default. */
+	public static int G_SkillPropertyInt(int p) { return p == 5 ? Globals.level.skill.spawnFilter : p == 11 && Globals.level.skill.noInfighting ? -1 : 0; }
+	public static double G_SkillPropertyFloat(int p) {
+		return switch (p) {
+			case 0 -> Globals.level.skill.ammo;
+			case 1 -> -1;
+			case 2 -> Globals.level.skill.armor;
+			case 4 -> Globals.level.skill.damage;
+			case 6 -> Globals.level.skill.health;
+			default -> 1;
+		};
+	}
 }

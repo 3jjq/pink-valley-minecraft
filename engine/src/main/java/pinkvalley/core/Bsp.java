@@ -16,6 +16,8 @@ public final class Bsp {
 		/** Outline, clockwise or counter-clockwise depending on the map; x0,y0,x1,y1... */
 		public double[] outline;
 		public Sector sector;
+		/** Closest room of a leaf outside the map, found when needed. */
+		Sector nearest;
 	}
 
 	private static final class Seg {

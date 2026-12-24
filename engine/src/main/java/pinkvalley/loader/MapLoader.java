@@ -56,7 +56,7 @@ public final class MapLoader {
 			q.setHeights(b.getShort(o), b.getShort(o + 2));
 			q.surface[0].texture = Wad.name8(c, o + 4);
 			q.surface[1].texture = Wad.name8(c, o + 12);
-			q.light = b.getShort(o + 20);
+			q.lightlevel = b.getShort(o + 20);
 			q.special = b.getShort(o + 22) & 0xffff;
 			if (b.getShort(o + 24) != 0) q.addTag(b.getShort(o + 24));
 			sectors.add(q);
@@ -287,7 +287,7 @@ public final class MapLoader {
 						case "heightfloor" -> hf = num(v);
 						case "heightceiling" -> hc = num(v);
 						case "texturefloor", "textureceiling" -> q.texture = v;
-						case "lightlevel" -> c.light = Integer.parseInt(v);
+						case "lightlevel" -> c.lightlevel = Integer.parseInt(v);
 						case "special" -> c.special = Integer.parseInt(v);
 						case "id" -> c.addTag(Integer.parseInt(v));
 						case "xpanningfloor", "xpanningceiling" -> q.panX = num(v);
@@ -304,10 +304,10 @@ public final class MapLoader {
 						case "fadecolor" -> c.fadeColor = Integer.parseInt(v);
 						case "fogdensity" -> c.fogDensity = Math.clamp(Integer.parseInt(v), 0, 510);
 						case "gravity" -> c.gravity = num(v);
-						case "damageamount" -> c.damage = Integer.parseInt(v);
-						case "damageinterval" -> c.damageInterval = Math.max(1, Integer.parseInt(v));
-						case "damagetype" -> c.damageType = v;
-						case "leakiness" -> c.leakiness = Integer.parseInt(v);
+						case "damageamount" -> c.damageamount = Integer.parseInt(v);
+						case "damageinterval" -> c.damageinterval = Math.max(1, Integer.parseInt(v));
+						case "damagetype" -> c.damagetype = v;
+						case "leakiness" -> c.leakydamage = Integer.parseInt(v);
 						case "silent" -> c.silent = v.equalsIgnoreCase("true");
 						case "hidden" -> c.hidden = v.equalsIgnoreCase("true");
 						case "waterzone" -> c.water = v.equalsIgnoreCase("true");
@@ -376,8 +376,8 @@ public final class MapLoader {
 			}
 			case "sector" -> {
 				c.setHeights(hf, hc);
-				if (fpn == 15) plane(c.floor, fp);
-				if (cpn == 15) plane(c.ceiling, cp);
+				if (fpn == 15) plane(c.floorplane, fp);
+				if (cpn == 15) plane(c.ceilingplane, cp);
 				sectors.add(c);
 			}
 			case "thing" -> things.add(t);

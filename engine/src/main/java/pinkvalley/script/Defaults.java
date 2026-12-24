@@ -18,7 +18,7 @@ import pinkvalley.script.Ast.*;
 import pinkvalley.script.ZClass.FieldInfo;
 
 /** Runs the Default blocks. Properties without a "property" line in the scripts are handled here, as in GZDoom's thingdef_properties.cpp. */
-final class Defaults {
+public final class Defaults {
 	private final ZClass cls;
 	private final ZObject o;
 	private final Actor a;
@@ -46,6 +46,14 @@ final class Defaults {
 			}
 		}
 		return o;
+	}
+
+	static void setFlag(pinkvalley.core.Actor a, String name, boolean on) {
+		try {
+			new Defaults(a.zclass, a).flag(name, on);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
 	}
 
 	private static void copy(ZObject from, ZObject to) {
@@ -152,7 +160,7 @@ final class Defaults {
 
 	private static final List<String> STYLES = List.of("none", "normal", "fuzzy", "soultrans", "optfuzzy", "stencil", "translucent", "add", "shaded", "translucentstencil", "shadow", "subtract", "addstencil", "addshaded", "colorblend", "source", "multiply", "colored");
 
-	static int style(String n) {
+	public static int style(String n) {
 		int i = STYLES.indexOf(n.toLowerCase(Locale.ROOT).replace("style_", ""));
 		if (i < 0) throw new LoadException("unknown render style " + n);
 		// The numbers of GZDoom: STYLE_TranslucentStencil = 7, STYLE_Shadow = 9, STYLE_Subtract = 10, STYLE_Add = 7 ...

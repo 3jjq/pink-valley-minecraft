@@ -18,6 +18,17 @@ public final class LevelMap {
 
 	public Sector sectorAt(double x, double y) {
 		Bsp.Leaf l = bsp.leafAt(x, y);
-		return l.sector;
+		if (l.sector != null) return l.sector;
+		// Behind the walls the nearest room counts, because GZDoom's nodes know no empty space either.
+		if (l.nearest == null) {
+			double best = Double.MAX_VALUE;
+			for (Line n : lines) {
+				double d = n.nearest(x, y).minus(new Vec2(x, y)).lengthSquared();
+				if (d >= best) continue;
+				best = d;
+				l.nearest = n.front.sector;
+			}
+		}
+		return l.nearest;
 	}
 }

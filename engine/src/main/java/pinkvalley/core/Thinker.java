@@ -5,7 +5,8 @@ public class Thinker extends ZObject {
 	public Level level;
 	public int statnum = 100;
 
+	boolean justSpawned;
 	public void Tick() {}
 	public void PostBeginPlay() {}
-	public void ChangeStatNum(int n) { statnum = n; }
+	public void ChangeStatNum(int n) { if (level == null) statnum = n; else level.changeStat(this, n); }
 }

@@ -61,6 +61,8 @@ public final class Scripts {
 	/** Functions that are declared native but not written in Java yet, with their callers. */
 	public final Map<String, Set<String>> missing = java.util.Collections.synchronizedMap(new TreeMap<>());
 
+	final Map<String, String> missingFields = new HashMap<>();
+
 	public static Scripts load(GameData data) {
 		Scripts s = new Scripts();
 		// The part of the status bar the actor scripts talk to.
@@ -100,6 +102,20 @@ public final class Scripts {
 				d.name = d.name + "@" + d.file;
 			}
 			classes.put(d.name, new ZClass(this, d));
+		}
+	}
+
+	/** Flags by the name scripts use, such as "shootable" or "inventory.pickupflash". */
+	public void flag(Actor a, String name, boolean on) { Defaults.setFlag(a, name, on); }
+
+	public boolean flag(Actor a, String name) {
+		FieldInfo f = a.zclass.field("b" + name.substring(name.lastIndexOf('.') + 1));
+		if (f == null || f.type().k() != T.K.BOOL) return false;
+		try {
+			Field j = (f.ownerJava() != null ? f.ownerJava() : a.getClass()).getField(f.jname());
+			return f.bit() == null ? j.getBoolean(a) : (j.getInt(a) >> f.bit() & 1) != 0;
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
 		}
 	}
 
@@ -156,7 +172,10 @@ public final class Scripts {
 				Field j = javaField(base, f.name());
 				if (j != null) c.fields.put(f.name(), new FieldInfo(j.getName(), t, T.desc(j.getDeclaringClass()), j.getDeclaringClass(), j.getType(), Modifier.isStatic(j.getModifiers()), null));
 				else {
-					if (f.isNative()) missing.computeIfAbsent("field " + c.displayName + "." + f.name(), k -> new TreeSet<>());
+					if (f.isNative()) {
+						missing.computeIfAbsent("field " + c.displayName + "." + f.name(), k -> new TreeSet<>());
+						missingFields.put(c.internalName() + "." + f.name(), "field " + c.displayName + "." + f.name());
+					}
 					c.fields.put(f.name(), new FieldInfo("f_" + f.name(), t, c.desc(), null, t.java(), f.isStatic() || c.struct && c.nativeClass != null || c.name.equals("_"), null));
 				}
 			}

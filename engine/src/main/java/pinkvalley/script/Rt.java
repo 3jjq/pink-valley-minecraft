@@ -40,6 +40,9 @@ public final class Rt {
 		return o instanceof ZObject z && z.zclass != null && z.zclass.isA(c);
 	}
 
+	/** Something that was removed from the game counts as null wherever it is still referred to. */
+	public static ZObject live(ZObject o) { return o == null || o.bDestroyed ? null : o; }
+
 	public static Object cast(Object o, ZClass c) { return is(o, c) ? o : null; }
 	public static ZObject defaults(ZObject o) { return o.zclass.defaults(); }
 	public static ZObject defaultsOf(ZClass c) { return c == null ? null : c.defaults(); }
