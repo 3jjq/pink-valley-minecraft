@@ -24,12 +24,16 @@ public final class GameData implements AutoCloseable {
 
 	public GameData(Path iwad, Path pk3) {
 		try {
-			addWad(new Wad(Files.readAllBytes(iwad)));
+			try {
+				addWad(new Wad(Files.readAllBytes(iwad)));
+			} catch (LoadException e) {
+				throw new LoadException(iwad + " is damaged or not a WAD file. Please copy it again.", e);
+			}
 			zip = new ZipFile(pk3.toFile(), java.nio.charset.StandardCharsets.ISO_8859_1);
 			addZip();
 		} catch (IOException e) {
 			close();
-			throw new LoadException("Could not read " + iwad.getFileName() + " or " + pk3.getFileName(), e);
+			throw new LoadException((zip == null && !lumps.isEmpty() ? pk3 : iwad) + " can't be read. Please copy it again.", e);
 		}
 		if (find("PLAYPAL") == null) throw new LoadException(iwad.getFileName() + " has no PLAYPAL lump, so it is not a Doom IWAD");
 		if (byPath.get("zmapinfo") == null || byPath.get("maps/a_new_day.wad") == null) throw new LoadException(pk3.getFileName() + " is not The Pink Valley");

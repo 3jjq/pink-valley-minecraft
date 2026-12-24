@@ -2,6 +2,7 @@
 plugins { id 'java' }
 repositories { mavenCentral() }
 dependencies {
+	implementation('javazoom:jlayer:1.0.1') { transitive = false }
 	testImplementation 'org.junit.jupiter:junit-jupiter:5.13.4'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }

@@ -1,0 +1,8 @@
+{
+	"schemaVersion": 1,
+	"id": "pinkvalley-gametest",
+	"version": "1",
+	"environment": "client",
+	"entrypoints": { "fabric-client-gametest": ["pinkvalley.gametest.MenuTest"] },
+	"depends": { "pinkvalley": "*" }
+}
