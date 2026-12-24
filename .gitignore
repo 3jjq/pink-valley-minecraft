@@ -1,0 +1,24 @@
+.gradle/
+build/
+out/
+bin/
+run*/
+.idea/
+.vscode/
+.settings/
+.classpath
+.project
+*.iml
+*.launch
+hs_err_*.log
+replay_*.log
+*.hprof
+*.jfr
+
+# Original game files, anything derived from them, and GZDoom reference pictures
+*.pk3
+*.wad
+*.WAD
+reference/
+cache/
+pinkvalley-data/

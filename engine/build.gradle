@@ -1,0 +1,15 @@
+// Plain Java on purpose: the simulation must never see a Minecraft class.
+plugins { id 'java' }
+repositories { mavenCentral() }
+dependencies {
+	testImplementation 'org.junit.jupiter:junit-jupiter:5.13.4'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+tasks.withType(JavaCompile).configureEach { it.options.release = 25; it.options.encoding = 'UTF-8' }
+test {
+	useJUnitPlatform()
+	maxHeapSize = '3g'
+	// The original files stay outside the project; tests that need them read this folder.
+	systemProperty 'pinkvalley.dir', System.getenv('PINKVALLEY_DIR') ?: "${System.getProperty('user.home')}/Desktop/The Pink Valley"
+	testLogging { events 'failed', 'skipped'; exceptionFormat 'full'; showStandardStreams = true }
+}
