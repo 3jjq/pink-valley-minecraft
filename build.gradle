@@ -27,6 +27,8 @@ fabricApi {
 	}
 }
 
+sourceSets.gametest.java.srcDir 'engine/src/story/java'
+
 loom.runs.configureEach {
 	property "pinkvalley.dir", System.getenv("PINKVALLEY_DIR") ?: "${System.getProperty('user.home')}/Desktop/The Pink Valley".replace('\\', '/')
 	vmArg "-Xmx4G"

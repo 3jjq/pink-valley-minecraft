@@ -1,6 +1,8 @@
 // Plain Java on purpose: the simulation must never see a Minecraft class.
 plugins { id 'java' }
 repositories { mavenCentral() }
+// Shared with the client game tests, but not part of the mod.
+sourceSets.test.java.srcDir 'src/story/java'
 dependencies {
 	implementation('javazoom:jlayer:1.0.1') { transitive = false }
 	testImplementation 'org.junit.jupiter:junit-jupiter:5.13.4'

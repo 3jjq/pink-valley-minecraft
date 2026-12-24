@@ -106,7 +106,7 @@ public final class Painter implements AutoCloseable {
 	private final GpuSampler[] samplers = new GpuSampler[4];
 	/** One picture per depth of mirrors in mirrors, more when several are seen at once. */
 	private final List<RenderTarget> spare = new ArrayList<>();
-	private RenderTarget target;
+	private RenderTarget target, before;
 	private double tics;
 
 	public Painter(Looks looks) {
@@ -119,6 +119,19 @@ public final class Painter implements AutoCloseable {
 
 	/** The finished picture. */
 	public GpuTextureView picture() { return target.getColorTextureView(); }
+
+	/** Keeps the last picture and draws the next ones into another. */
+	public void keep() {
+		forget();
+		before = target;
+		target = null;
+	}
+	/** The kept picture, or null. */
+	public GpuTextureView kept() { return before == null ? null : before.getColorTextureView(); }
+	public void forget() {
+		if (before != null) before.destroyBuffers();
+		before = null;
+	}
 
 	private RenderTarget borrow(int width, int height) {
 		if (!spare.isEmpty()) return spare.removeLast();
@@ -321,6 +334,7 @@ public final class Painter implements AutoCloseable {
 
 	@Override public void close() {
 		closeTargets();
+		forget();
 		stored.values().forEach(s -> s.buffer.close());
 		skies.values().forEach(GpuBuffer::close);
 		for (GpuSampler s : samplers) s.close();

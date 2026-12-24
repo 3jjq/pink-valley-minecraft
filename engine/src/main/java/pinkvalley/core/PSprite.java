@@ -35,6 +35,7 @@ public class PSprite extends ZObject {
 			s.owner = p;
 			s.iD = id;
 			s.alpha = 1;
+			s.processPending = true;
 			s.scale = s.baseScale = new Vec2(1, 1);
 			PSprite prev = null, next = p.psprites;
 			while (next != null && next.iD < id) {

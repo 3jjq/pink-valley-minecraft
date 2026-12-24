@@ -17,6 +17,8 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundSource;
 import pinkvalley.client.render.Painter;
+import pinkvalley.core.Flash;
+import pinkvalley.core.Globals;
 
 /** The game fills the whole window. Escape pauses it. */
 public final class PlayScreen extends Screen {
@@ -97,21 +99,38 @@ public final class PlayScreen extends Screen {
 		last = now;
 		if (!byHand && !paused) {
 			send();
-			if (game.advance(passed)) tapped.clear();
+			if (game.melt != null) game.melt(passed);
+			else if (game.advance(passed)) tapped.clear();
+			// The time it took to load a level must not cut the melting short.
+			if (game.melt != null && System.nanoTime() - now > 100_000_000) last = System.nanoTime();
 		}
 		if (game.over != null) {
 			finish(new AlertScreen(() -> minecraft.gui.setScreen(back), Component.translatable("pinkvalley.title"), Component.translatable("pinkvalley.unfinished")));
 			return;
 		}
-		game.hear(minecraft.options.getFinalSoundSourceVolume(SoundSource.MASTER), minecraft.options.getFinalSoundSourceVolume(SoundSource.MUSIC), paused, !byHand && !minecraft.isWindowActive());
+		game.hear(minecraft.options.getFinalSoundSourceVolume(SoundSource.MASTER), minecraft.options.getFinalSoundSourceVolume(SoundSource.MUSIC), paused || game.melt != null, !byHand && !minecraft.isWindowActive());
 		var window = minecraft.getWindow();
 		Painter p = game.draw(window.getWidth(), window.getHeight());
 		// The rows of a render target start at the bottom.
 		g.blit(p.picture(), p.sampler(), 0, 0, width, height, 0, 1, 1, 0);
+		g.fill(0, 0, width, height, Flash.of(Globals.players[0]));
+		if (game.melt != null && p.kept() != null) melting(g, p, window.getWidth(), window.getHeight());
 		if (paused) {
 			g.fill(0, 0, width, height, 0x90000000);
 			super.extractRenderState(g, x, y, a);
 		}
+	}
+
+	private void melting(GuiGraphicsExtractor g, Painter p, int w, int h) {
+		g.pose().pushMatrix();
+		// Strips of whole pixels, whatever size Minecraft's menus have.
+		g.pose().scale((float) width / w, (float) height / h);
+		int n = game.melt.length;
+		for (int i = 0; i < n; i++) {
+			int left = i * w / n, right = (i + 1) * w / n, top = (int) (Math.max(0, game.melt[i]) * h / 200);
+			if (top < h && right > left) g.blit(p.kept(), p.sampler(), left, top, right, h, (float) left / w, (float) right / w, 1, (float) top / h);
+		}
+		g.pose().popMatrix();
 	}
 
 	/** Every frame, so that looking around has no delay. */

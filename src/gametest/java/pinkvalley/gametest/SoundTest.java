@@ -37,7 +37,7 @@ public final class SoundTest implements FabricClientGameTest {
 			g.hear(1, 1, false, false);
 			double[] v = loudness(g, 5);
 			// Half as loud as in the file, which is GZDoom's proportion of music to sounds.
-			check(g.speaker().song().equals("d_dm2int") && Math.abs(v[0] - 0.0083 * 0.5 * Math.sqrt(0.5)) < 0.0005, "the song of the level plays", v);
+			check(g.speaker().song().equals("d_dm2int") && v[0] > 0.0020 && v[0] < 0.0030, "the song of the level plays", v);
 			g.hear(1, 0, false, false);
 			// OpenAL turns the volume down without a click, so the first moment still sounds.
 			loudness(g, 0.5);

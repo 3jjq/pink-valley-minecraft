@@ -36,6 +36,7 @@ public final class Scripts {
 		NATIVE.putAll(Natives.CLASSES);
 		NATIVE.put("object", ZObject.class);
 		NATIVE.put("state", State.class);
+		NATIVE.put("fstateparaminfo", StateInfo.class);
 	}
 
 	private final Map<String, ZClass> classes = new LinkedHashMap<>();

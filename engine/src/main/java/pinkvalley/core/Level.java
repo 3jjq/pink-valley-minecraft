@@ -203,7 +203,7 @@ public class Level {
 
 	private void portals() {
 		for (Line l : map.lines) {
-			if (l.special != SET_PORTAL || l.args[2] < 0 || l.args[2] > 2) continue;
+			if (l.special != SET_PORTAL || l.args[2] < 0 || l.args[2] > 3) continue;
 			for (Line d : map.lines) if (d != l && d.hasId(l.args[0])) {
 				l.portalTarget = d;
 				break;
@@ -211,6 +211,13 @@ public class Level {
 			l.portalAlign = l.args[3] >= 0 && l.args[3] <= 2 ? l.args[3] : 0;
 			// An interactive portal cannot change heights, GZDoom makes it a teleporting one.
 			l.portalType = l.args[2] == 2 && l.portalAlign != 0 ? 1 : l.args[2];
+			// Without room behind it there is nothing to walk through.
+			if (l.back == null) l.portalType = 0;
+		}
+		// A linked portal (3) whose partner isn't one works as a normal one, or as a teleporter when the partner leads elsewhere.
+		for (Line l : map.lines) if (l.portalType == 3 && l.portalTarget != null) {
+			if (l.portalTarget.portalTarget != l) l.portalType = 1;
+			else if (l.portalTarget.portalType != 3) l.portalType = 2;
 		}
 	}
 
@@ -408,6 +415,10 @@ public class Level {
 			a.prevPitch = a.pitch;
 		}
 		PlayerInfo p = Globals.players[0];
+		for (PSprite s = p == null ? null : p.psprites; s != null; s = s.next) {
+			s.processPending = true;
+			s.ResetInterpolation();
+		}
 		if (p != null && p.mo != null) guard(p.mo, () -> Players.think(p));
 		for (Sector s : map.sectors) s.scrollX = s.scrollY = 0;
 		for (int i = FIRST_THINKING; i < STATS; i++) run(thinkers[i], null);

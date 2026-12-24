@@ -85,6 +85,34 @@ public final class Game implements AutoCloseable {
 		return ran;
 	}
 
+	/** The old picture melts away in 320 strips when a level is left: how far each has fallen, 200 = gone. Null = nothing melts. */
+	double[] melt;
+
+	private void startMelting() {
+		var r = new java.util.Random();
+		melt = new double[320];
+		melt[0] = -r.nextInt(16);
+		for (int i = 1; i < melt.length; i++) melt[i] = Math.clamp(melt[i - 1] + r.nextInt(3) - 1, -15, 0);
+		painter.keep();
+	}
+
+	/** 40 steps per second, as GZDoom. The level waits meanwhile. */
+	void melt(double seconds) {
+		boolean done = true;
+		for (double t = seconds * 40; t > 0; t--) {
+			double f = Math.min(t, 1);
+			for (int i = 0; i < melt.length; i++) {
+				if (melt[i] >= 200) continue;
+				done = false;
+				melt[i] = melt[i] < 0 ? melt[i] + f : melt[i] < 16 ? melt[i] + (melt[i] + 1) * f : Math.min(melt[i] + 8 * f, 200);
+			}
+		}
+		if (done && seconds > 0) {
+			melt = null;
+			painter.forget();
+		}
+	}
+
 	/** One tic. */
 	public void tick() {
 		if (level.leaveTo != null) {
@@ -93,6 +121,7 @@ public final class Game implements AutoCloseable {
 				return;
 			}
 			speaker.reset();
+			startMelting();
 			show(level.next(original.data, original.maps));
 		}
 		PlayerInfo p = Globals.players[0];

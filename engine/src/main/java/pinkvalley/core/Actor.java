@@ -65,6 +65,8 @@ public class Actor extends Actions {
 	public boolean OnGiveSecret(boolean printmsg, boolean playsound) { return true; }
 	public Object[] CallTryPickup(Actor toucher) { return null; }
 	public Object[] CheckAddToSlots() { return null; }
+	/** Colour that an item puts over the view. */
+	public int GetBlend() { return 0; }
 	// Of the player's pawn.
 	public void PlayerThink() {}
 	public Vec2 BobWeapon(double ticfrac) { return Vec2.ZERO; }
