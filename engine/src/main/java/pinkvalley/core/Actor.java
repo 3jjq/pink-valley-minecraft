@@ -24,16 +24,16 @@ public class Actor extends Actions {
 	// Declared by script classes further down, but needed here too.
 	public Actor owner;
 	public int amount;
-	public double viewHeight, fastSpeed, waterClimbSpeed, attackZOffset, useRange, fullHeight, fallingScreamMinSpeed, fallingScreamMaxSpeed, prevBob, weaponScaleX, weaponScaleY;
+	public double yAdjust, viewHeight, fastSpeed, waterClimbSpeed, attackZOffset, useRange, fullHeight, fallingScreamMinSpeed, fallingScreamMaxSpeed, prevBob, weaponScaleX, weaponScaleY;
 	public double jumpZ;
 	public int maxHealth, bonusHealth, weaponFlags;
 	public String ripSound = "", pushSound = "", mode = "none", armorType = "none";
 	/** Set during a Heretic style bounce, whose death state must not end the flight. */
 	public boolean bINBOUNCE;
 	/** Direction one tic ago, for the picture between two tics. */
-	double prevAngle, prevPitch;
+	public double prevAngle, prevPitch;
 	/** Moved at once this tic, so the camera must not glide. */
-	boolean teleported;
+	public boolean teleported;
 
 	// ---- written in the scripts, called from Java ----
 
@@ -67,6 +67,7 @@ public class Actor extends Actions {
 	public Object[] CheckAddToSlots() { return null; }
 	// Of the player's pawn.
 	public void PlayerThink() {}
+	public Vec2 BobWeapon(double ticfrac) { return Vec2.ZERO; }
 	public void GiveDefaultInventory() {}
 	public void ObtainInventory(Actor from) {}
 	public void OnRespawn() {}

@@ -4,7 +4,10 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
+import pinkvalley.loader.GameData;
 import pinkvalley.loader.MapInfo;
+import pinkvalley.loader.MapLoader;
 import pinkvalley.script.Scripts;
 import pinkvalley.script.ZClass;
 
@@ -284,7 +287,7 @@ public class Level {
 	}
 
 	/** Gets errors of single actors. Without it they stop the game. */
-	java.util.function.Consumer<Throwable> onError;
+	Consumer<Throwable> onError;
 
 	private void guard(Thinker t, Runnable r) {
 		if (onError == null) {
@@ -297,6 +300,15 @@ public class Level {
 			onError.accept(e);
 			t.Destroy();
 		}
+	}
+
+	/** Loads a map and makes it the running level. Set Globals.players[0] to null first for a new game. "onError" may be null: then errors are thrown. */
+	public static Level open(GameData data, MapInfo mi, String map, MapInfo.Skill skill, Consumer<Throwable> onError) {
+		Level l = Globals.level = new Level(new MapLoader().load(data, map), mi.maps.get(map), skill);
+		l.onError = onError;
+		Events.start(mi);
+		l.start(mi);
+		return l;
 	}
 
 	/** Fills the level and starts the player in it. */

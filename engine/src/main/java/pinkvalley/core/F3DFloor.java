@@ -16,6 +16,8 @@ public final class F3DFloor {
 	/** Sector whose light shows on top of the floor. */
 	public Sector topLight;
 	public int flags, alpha;
+	/** The plane belongs to another 3D floor that cuts this one, so it isn't drawn twice. */
+	public boolean topCopied, bottomCopied;
 	public Line master;
 	public Sector model, target;
 
@@ -77,6 +79,8 @@ public final class F3DFloor {
 		f.master = master;
 		f.model = model;
 		f.target = target;
+		f.topCopied = topCopied;
+		f.bottomCopied = bottomCopied;
 		return f;
 	}
 
@@ -114,6 +118,7 @@ public final class F3DFloor {
 						dyn.flags |= DYNAMIC;
 						dyn.top = solid.bottom;
 						dyn.topSurface = solid.bottomSurface;
+						dyn.topCopied = true;
 						out.add(dyn);
 						clipped = dyn;
 						clippedBottom = pickBottom;
@@ -124,6 +129,7 @@ public final class F3DFloor {
 					dyn.flags |= DYNAMIC;
 					dyn.bottom = pick.top;
 					dyn.bottomSurface = pick.topSurface;
+					dyn.bottomCopied = true;
 					out.add(pick);
 					out.add(dyn);
 				} else {
@@ -137,6 +143,7 @@ public final class F3DFloor {
 				dyn.flags |= DYNAMIC;
 				dyn.bottom = pick.top;
 				dyn.bottomSurface = pick.topSurface;
+				dyn.bottomCopied = true;
 				out.add(dyn);
 				out.add(pick);
 				if (pickBottom <= clippedBottom) clipped = null;
@@ -145,6 +152,7 @@ public final class F3DFloor {
 					dyn.flags |= DYNAMIC | EXISTS;
 					dyn.top = pick.bottom;
 					dyn.topSurface = pick.bottomSurface;
+					dyn.topCopied = true;
 					out.add(dyn);
 					clipped = dyn;
 				}
