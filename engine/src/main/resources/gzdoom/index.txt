@@ -97,3 +97,7 @@ events.zs
 mapdata.zs
 sounddata.zs
 visualthinker.zs
+compatibility.zs
+actors/strife/strifefunctions.zs
+actors/hexen/blastradius.zs
+actors/strife/klaxon.zs

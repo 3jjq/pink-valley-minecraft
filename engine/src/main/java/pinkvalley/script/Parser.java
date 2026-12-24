@@ -362,7 +362,8 @@ public final class Parser {
 				if (t.newLine && !(comma && !v.isEmpty()) || t.kind == Kind.END || t.op("}") || t.op("+") || t.op(";")) break;
 				if (t.op("-") && (lx.peek2().kind == Kind.IDENT || lx.peek2().start != t.end)) break;
 				if (t.kind == Kind.IDENT && !comma) break;
-				if (t.kind == Kind.IDENT) { v.add(new StrLit(dotted())); }
+				if (n.equals("damage") && t.op("(")) v.add(new Unary("formula", unary(), t.start));
+				else if (t.kind == Kind.IDENT) { v.add(new StrLit(dotted())); }
 				else v.add(unary());
 				comma = op(",");
 			}
