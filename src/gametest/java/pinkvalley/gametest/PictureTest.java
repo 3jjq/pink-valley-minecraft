@@ -13,8 +13,12 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
 import pinkvalley.client.PlayScreen;
+import pinkvalley.core.Actor;
+import pinkvalley.core.Globals;
 import pinkvalley.core.Level;
 import pinkvalley.core.Sector;
+import pinkvalley.core.Vec3;
+import pinkvalley.script.Scripts;
 import pinkvalley.view.View;
 
 /** Takes pictures of the levels from fixed points. tools/compare takes the same ones in GZDoom. */
@@ -58,10 +62,25 @@ public final class PictureTest implements FabricClientGameTest {
 		return new ArrayList<>(chosen);
 	}
 
+	/** Through the player's own eyes, as "eye" in tools/compare/zscript.zs. */
+	private static void eye(PlayScreen s, String[] p) {
+		s.game().camera = null;
+		var player = Globals.players[0];
+		player.mo.bINVISIBLE = false;
+		player.mo.SetOrigin(vec(p, 1), false);
+		player.mo.angle = Double.parseDouble(p[4]);
+		player.mo.pitch = Double.parseDouble(p[5]);
+		player.mo.GiveInventoryType(Scripts.current.find(p[6].toLowerCase(Locale.ROOT)));
+		for (Actor i = player.mo.inv; i != null; i = i.inv) if (i.zclass.name.equalsIgnoreCase(p[6])) player.pendingWeapon = i;
+		if (!p[7].equals("-")) Actor.Spawn(Scripts.current.find(p[7].toLowerCase(Locale.ROOT)), vec(p, 8), 0);
+	}
+	private static Vec3 vec(String[] p, int i) { return new Vec3(Double.parseDouble(p[i]), Double.parseDouble(p[i + 1]), Double.parseDouble(p[i + 2])); }
+
 	@Override public void runTest(ClientGameTestContext c) {
 		PlayScreen.byHand = true;
 		Path out = FabricLoader.getInstance().getGameDir().resolve("../../../reference").normalize();
-		c.getInput().resizeWindow(854, 480);
+		// The size tools/compare gives the original. It is Minecraft's own; resizing here would kill the Vulkan device.
+		if (c.computeOnClient(mc -> mc.getWindow().getWidth()) != 854) return;
 		c.waitForScreen(TitleScreen.class);
 		c.clickScreenButton("pinkvalley.title");
 		c.waitFor(mc -> mc.gui.screen() instanceof PlayScreen s && s.game() != null, 1200);
@@ -73,7 +92,7 @@ public final class PictureTest implements FabricClientGameTest {
 				tics(c, 70 - c.computeOnClient(mc -> screen(mc).game().level().maptime));
 				List<double[]> points = c.computeOnClient(mc -> points(screen(mc).game().level()));
 				Path more = out.resolve("../tools/compare/points/" + map + ".txt");
-				if (Files.exists(more)) for (String l : Files.readAllLines(more)) points.add(java.util.Arrays.stream(l.split(":")).mapToDouble(Double::parseDouble).toArray());
+				if (Files.exists(more)) for (String l : Files.readAllLines(more)) if (!l.startsWith("eye:")) points.add(java.util.Arrays.stream(l.split(":")).mapToDouble(Double::parseDouble).toArray());
 				StringBuilder list = new StringBuilder();
 				for (int i = 0; i < points.size(); i++) {
 					double[] p = points.get(i);
@@ -87,6 +106,14 @@ public final class PictureTest implements FabricClientGameTest {
 					c.waitTick();
 					Path shot = c.takeScreenshot(map + "-" + i);
 					Files.move(shot, out.resolve(String.format("%s-%02d-port.png", map, i)), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+				}
+				int n = points.size();
+				if (Files.exists(more)) for (String l : Files.readAllLines(more)) if (l.startsWith("eye:")) {
+					list.append(l).append('\n');
+					c.runOnClient(mc -> eye(screen(mc), l.split(":")));
+					// The original counts a moment for the event itself.
+					tics(c, 120);
+					Files.move(c.takeScreenshot(map + "-eye"), out.resolve(String.format("%s-%02d-port.png", map, n++)), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
 				}
 				Files.writeString(out.resolve(map + ".txt"), list);
 			}

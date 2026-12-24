@@ -30,6 +30,8 @@ import pinkvalley.script.Sprites;
 public final class Things {
 	/** Upright pixels are this much taller than wide. */
 	static final double STRETCH = 1.2;
+	/** At scale 1 no picture reaches further from its thing; the largest is 1244 wide. */
+	private static final double NEAR = 1300;
 	private static final int NORMAL = 1, FUZZY = 2, SOUL = 3, OPT_FUZZY = 4, STENCIL = 5, TRANSLUCENT = 6, ADD = 7, SHADED = 8, CLEAR_STENCIL = 9, SHADOW = 10, SUBTRACT = 11,
 		ADD_STENCIL = 12, ADD_SHADED = 13, MULTIPLY = 14, SOURCE = 17, COLOR_ADD = 18;
 
@@ -38,6 +40,7 @@ public final class Things {
 	private final Rotations rotations;
 	private final GameData data;
 	private final Map<Defs.Model, Obj> meshes = new HashMap<>();
+	private final Map<Defs.Model, Double> reaches = new HashMap<>();
 	private final Map<Actor, Model> models = new WeakHashMap<>();
 	private final Map<Decals.Mark, List<Face>> marks = new IdentityHashMap<>();
 
@@ -79,6 +82,9 @@ public final class Things {
 	/** Adds everything seen by a camera: models as finished triangles, the rest as faces. */
 	void actors(View v, double t, Consumer<Face> out, Map<Skin, Mesh> solid) {
 		double yaw = Math.toRadians(v.yaw()), cos = Math.cos(yaw), sin = Math.sin(yaw);
+		boolean steep = Math.abs(v.pitch()) > 45;
+		// Wider than any screen: looking up or down shows more to the sides.
+		double wide = Math.max(1, Math.tan(Math.toRadians(v.fov() / 2))) * 4;
 		for (Actor a : level.actors()) {
 			if (a.bDestroyed || a.bINVISIBLE || a.alpha <= 0 && a.renderStyle != NORMAL && a.renderStyle != STENCIL || a.renderStyle == 0 || a == v.camera()) continue;
 			boolean own = !a.picnum.equals("-") && !a.picnum.isEmpty();
@@ -88,6 +94,10 @@ public final class Things {
 			String sprite = Sprites.name(a.sprite);
 			Defs.Model model = own ? null : looks.defs.models.get(a.zclass.name + ":" + sprite + (char) ('A' + a.frame));
 			double dx = px - v.x(), dy = py - v.y();
+			if (!steep) {
+				double depth = dx * cos + dy * sin, room = (model == null ? NEAR : reach(model)) * Math.max(Math.abs(a.scale.x()), Math.abs(a.scale.y())) + 64;
+				if (depth < -room || Math.abs(dx * sin - dy * cos) > wide * Math.max(depth, 0) + room * (1 + wide)) continue;
+			}
 			if (model == null && Math.abs(dx) < 2 && Math.abs(dy) < 2 && v.z() >= pz - 2 && v.z() <= pz + a.height + 2 && !a.vel.isZero()) continue;
 			if (a.bMISSILE && v.camera() != null && a.target == v.camera() && a.spawnTime == level.totaltime) {
 				double clip = Math.clamp(a.speed, a.target.radius, a.target.radius * 2);
@@ -241,6 +251,17 @@ public final class Things {
 	}
 
 	// ---- models ----
+
+	/** How far a model reaches from its place at scale 1. */
+	private double reach(Defs.Model m) {
+		return reaches.computeIfAbsent(m, k -> {
+			Obj o = mesh(k);
+			if (o == null) return 0.0;
+			double far = 0, big = Math.max(Math.abs(k.scale[0]), Math.max(Math.abs(k.scale[1]), Math.abs(k.scale[2])));
+			for (int i = 0; i < o.corners.length; i += Obj.STRIDE) far = Math.max(far, Math.hypot(Math.hypot(o.corners[i], o.corners[i + 1]), o.corners[i + 2]));
+			return far * big + Math.hypot(Math.hypot(k.offset[0], k.offset[1]), k.offset[2]);
+		});
+	}
 
 	private Obj mesh(Defs.Model m) {
 		return meshes.computeIfAbsent(m, k -> {

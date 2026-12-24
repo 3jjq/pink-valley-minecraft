@@ -46,6 +46,7 @@ public final class World {
 	private final double[] sectorOld, sectorNow, sideOld, sideNow;
 	private final int[] sectorHash, sideHash;
 	private final Map<Vertex, double[]> corners = new HashMap<>();
+	private final boolean[] changed;
 	private int quiet;
 
 	@SuppressWarnings("unchecked")
@@ -69,6 +70,7 @@ public final class World {
 		sideNow = new double[PER_SIDE * sides.length];
 		sectorHash = new int[sectors.length];
 		sideHash = new int[sides.length];
+		changed = new boolean[n];
 		for (Poly p : level.polys) for (Line l : p.lines) for (Side s : new Side[] {l.front, l.back}) if (s != null) {
 			sliding.set(s.index);
 			for (Vertex v : new Vertex[] {l.v1, l.v2}) corners.put(v, new double[] {v.x, v.y, v.x, v.y});
@@ -86,49 +88,30 @@ public final class World {
 
 	private static int hash(int h, Object o) { return h * 31 + Objects.hashCode(o); }
 
+	/** Runs over 0 to n on all processor cores. */
+	private static void all(int n, java.util.function.IntConsumer each) {
+		int part = 512;
+		java.util.stream.IntStream.range(0, (n + part - 1) / part).parallel().forEach(p -> {
+			for (int i = p * part, end = Math.min(n, i + part); i < end; i++) each.accept(i);
+		});
+	}
+
 	private void look(boolean first) {
+		// The level stands still meanwhile and every piece writes only its own places, so the order doesn't matter.
+		all(sectors.length, i -> sector(i, first));
+		all(sides.length, i -> side(i, first));
 		boolean any = false;
-		for (int i = 0; i < sectors.length; i++) {
-			Sector s = sectors[i];
-			int o = PER_SECTOR * i, h = 0;
-			for (int p = 0; p < 2; p++) {
-				Sector.Surface q = s.surface[p];
-				Plane w = s.plane(p);
-				double[] v = {w.d, q.panX, q.panY};
-				for (int k = 0; k < 3; k++) {
-					sectorOld[o + 3 * p + k] = first ? v[k] : sectorNow[o + 3 * p + k];
-					h = hash(h, sectorNow[o + 3 * p + k] = v[k]);
-				}
-				h = hash(hash(hash(hash(hash(h, w.a), w.b), w.c), q.height), q.texture);
-				h = hash(hash(hash(hash(hash(h, q.scaleX), q.scaleY), q.angle), q.alpha), q.glowHeight);
-				h = 31 * (31 * h + q.light) + q.glowColor;
-			}
-			h = 31 * (31 * (31 * (31 * h + s.lightlevel) + s.lightColor) + s.fadeColor) + s.fogDensity;
-			for (F3DFloor f : s.ffloors) h = 31 * (31 * h + f.flags) + f.alpha;
-			if (h != sectorHash[i] && !first) {
-				any = true;
-				touch(s);
-				for (Sector a : s.attached) touch(a);
-			}
-			sectorHash[i] = h;
+		for (int i = 0; i < sectors.length; i++) if (changed[sides.length + i]) {
+			any = true;
+			touch(sectors[i]);
+			for (Sector a : sectors[i].attached) touch(a);
 		}
-		for (int i = 0; i < sides.length; i++) {
+		for (int i = 0; i < sides.length; i++) if (changed[i]) {
+			any = true;
+			move(i);
+			// Its middle texture may show on the sides of 3D floors.
 			Side s = sides[i];
-			int o = PER_SIDE * i, h = s.light;
-			for (int k = 0; k < 3; k++) {
-				sideOld[o + 2 * k] = first ? s.offsetX[k] : sideNow[o + 2 * k];
-				sideOld[o + 2 * k + 1] = first ? s.offsetY[k] : sideNow[o + 2 * k + 1];
-				h = hash(hash(h, sideNow[o + 2 * k] = s.offsetX[k]), sideNow[o + 2 * k + 1] = s.offsetY[k]);
-				h = 31 * hash(hash(hash(h, s.scaleX[k]), s.scaleY[k]), s.texture[k]) + s.partLight[k];
-			}
-			if (s.line != null) h = hash(31 * (31 * h + (s.line.flags & (Line.TWO_SIDED | Line.PEG_TOP | Line.PEG_BOTTOM | Line.WRAP_MIDTEX | Line.ADD_TRANS))) + (s.line.special == 182 ? 1 : 0), s.line.alpha);
-			if (h != sideHash[i] && !first) {
-				any = true;
-				move(i);
-				// Its middle texture may show on the sides of 3D floors.
-				if (s.line != null && s.line.special == 160 && s.sector != null) for (Sector a : s.sector.attached) touch(a);
-			}
-			sideHash[i] = h;
+			if (s.line != null && s.line.special == 160 && s.sector != null) for (Sector a : s.sector.attached) touch(a);
 		}
 		corners.forEach((v, c) -> {
 			c[0] = c[2];
@@ -137,6 +120,41 @@ public final class World {
 			c[3] = v.y;
 		});
 		quiet = any ? 0 : quiet + 1;
+	}
+
+	private void sector(int i, boolean first) {
+		Sector s = sectors[i];
+		int o = PER_SECTOR * i, h = 0;
+		for (int p = 0; p < 2; p++) {
+			Sector.Surface q = s.surface[p];
+			Plane w = s.plane(p);
+			double[] v = {w.d, q.panX, q.panY};
+			for (int k = 0; k < 3; k++) {
+				sectorOld[o + 3 * p + k] = first ? v[k] : sectorNow[o + 3 * p + k];
+				h = hash(h, sectorNow[o + 3 * p + k] = v[k]);
+			}
+			h = hash(hash(hash(hash(hash(h, w.a), w.b), w.c), q.height), q.texture);
+			h = hash(hash(hash(hash(hash(h, q.scaleX), q.scaleY), q.angle), q.alpha), q.glowHeight);
+			h = 31 * (31 * h + q.light) + q.glowColor;
+		}
+		h = 31 * (31 * (31 * (31 * h + s.lightlevel) + s.lightColor) + s.fadeColor) + s.fogDensity;
+		for (F3DFloor f : s.ffloors) h = 31 * (31 * h + f.flags) + f.alpha;
+		changed[sides.length + i] = h != sectorHash[i] && !first;
+		sectorHash[i] = h;
+	}
+
+	private void side(int i, boolean first) {
+		Side s = sides[i];
+		int o = PER_SIDE * i, h = s.light;
+		for (int k = 0; k < 3; k++) {
+			sideOld[o + 2 * k] = first ? s.offsetX[k] : sideNow[o + 2 * k];
+			sideOld[o + 2 * k + 1] = first ? s.offsetY[k] : sideNow[o + 2 * k + 1];
+			h = hash(hash(h, sideNow[o + 2 * k] = s.offsetX[k]), sideNow[o + 2 * k + 1] = s.offsetY[k]);
+			h = 31 * hash(hash(hash(h, s.scaleX[k]), s.scaleY[k]), s.texture[k]) + s.partLight[k];
+		}
+		if (s.line != null) h = hash(31 * (31 * h + (s.line.flags & (Line.TWO_SIDED | Line.PEG_TOP | Line.PEG_BOTTOM | Line.WRAP_MIDTEX | Line.ADD_TRANS))) + (s.line.special == 182 ? 1 : 0), s.line.alpha);
+		changed[i] = h != sideHash[i] && !first;
+		sideHash[i] = h;
 	}
 
 	/** Takes a room and its walls out of the first set. */

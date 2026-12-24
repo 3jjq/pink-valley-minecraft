@@ -74,6 +74,7 @@ public final class Story {
 		seen.accept("after the second hit");
 		w.hit(thing("ELLA3"), 60, "the third hit", 200, () -> thing("ELLA3") == null);
 		w.rest(60);
+		check(thing("ELLAM") != null, "she lies there");
 		seen.accept("after the third hit");
 		// Nothing more happens until he goes on through the doorway.
 		w.cross(13457);

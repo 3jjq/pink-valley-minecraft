@@ -86,7 +86,7 @@ public final class Game implements AutoCloseable {
 	}
 
 	/** The old picture melts away in 320 strips when a level is left: how far each has fallen, 200 = gone. Null = nothing melts. */
-	double[] melt;
+	public double[] melt;
 
 	private void startMelting() {
 		var r = new java.util.Random();
@@ -97,7 +97,7 @@ public final class Game implements AutoCloseable {
 	}
 
 	/** 40 steps per second, as GZDoom. The level waits meanwhile. */
-	void melt(double seconds) {
+	public void melt(double seconds) {
 		boolean done = true;
 		for (double t = seconds * 40; t > 0; t--) {
 			double f = Math.min(t, 1);
@@ -159,6 +159,12 @@ public final class Game implements AutoCloseable {
 	}
 
 	// For the tests.
+	public void tick(int forward, int side, int buttons) {
+		this.forward = forward;
+		this.side = side;
+		this.buttons = buttons;
+		tick();
+	}
 	public double yaw() { return Globals.players[0].mo.angle; }
 	public void face(double yaw, double pitch) {
 		Globals.players[0].mo.angle = yaw;

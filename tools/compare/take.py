@@ -25,7 +25,9 @@ for f in sorted(os.listdir(out)):
     for i, p in enumerate(points):
         # A full path, because GZDoom would add its own folder.
         shot = os.path.join(out, f"{name}-{i:02}-gzdoom.png").replace("\\", "/")
-        cmd += f'netevent pvcam:{p}; wait 4; screenshot "{shot}"; wait 2; '
+        # Weapons take their time to come up.
+        what = f"netevent {p}; r_drawplayersprites 1; wait 120" if p.startswith("eye:") else f"netevent pvcam:{p}; wait 4"
+        cmd += f'{what}; screenshot "{shot}"; wait 2; '
     cfg = os.path.join(out, name + ".cfg")
     open(cfg, "w").write(cmd + "quit\n")
     running.append((name, subprocess.Popen([os.path.join(game, "gzdoom.exe"), "-config", os.path.join(out, name + ".ini"), "-savedir", out, "-iwad", os.path.join(game, "freedoom2.wad"), "-file", os.path.join(game, "THE_PINK_VALLEY_ENG.pk3"), helper,

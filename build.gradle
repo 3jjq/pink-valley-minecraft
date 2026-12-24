@@ -32,6 +32,10 @@ sourceSets.gametest.java.srcDir 'engine/src/story/java'
 loom.runs.configureEach {
 	property "pinkvalley.dir", System.getenv("PINKVALLEY_DIR") ?: "${System.getProperty('user.home')}/Desktop/The Pink Valley".replace('\\', '/')
 	vmArg "-Xmx4G"
+	// PV_BACKEND=vulkan or opengl
+	if (System.getenv("PV_BACKEND")) programArgs "--graphicsBackend", System.getenv("PV_BACKEND")
+	// PV_SIZE=2560x1440, because resizing the window in a test kills the Vulkan device (without this mod too)
+	if (System.getenv("PV_SIZE")) programArgs "--width", System.getenv("PV_SIZE").split("x")[0], "--height", System.getenv("PV_SIZE").split("x")[1]
 }
 
 dependencies {

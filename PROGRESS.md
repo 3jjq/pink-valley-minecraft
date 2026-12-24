@@ -11,21 +11,26 @@
 | All DECORATE and ZScript of the mod (579 classes) and of GZDoom (713) parse | passed (`ParserTest`) |
 | Title button, notice, missing files, damaged files | passed (`MenuTest`) |
 
-**Milestone 2 (`A_NEW_DAY` and `MONONO` playable): in progress.** The simulation runs, nothing is drawn yet.
+**Milestone 2 (`A_NEW_DAY` and `MONONO` playable): done, waiting for the user to play it.**
 
 | Check | Result |
 |---|---|
 | Scripts of GZDoom and the mod compile to Java classes | passed (`CompileTest`) |
-| Every map runs 20 seconds with a player who walks, shoots and uses things, without errors or unknown specials | passed (`PlayTest`), 0.9 ms per tic at most |
+| Every map runs 20 seconds with a player who walks, shoots and uses things | passed (`PlayTest`) |
 | Running 16.67, walking 8.33, strafing 13.33, diagonal 21.34, eyes at 41, jump 36 high | passed (`MoveTest`) |
+| 40 views against GZDoom, 4 of them with hands and through the player's eyes | 39 within 1.7% of the pixels on OpenGL and Vulkan (`PictureTest`, `tools/compare/run.sh`), one open (B-6) |
+| Both maps from waking up to the end, with the keys only | passed (`StoryTest`, `StoryRunTest`, `docs/STORY_CHECK.md`) |
+| Real time, mouse, keys, pause, leaving | passed (`ControlsTest`) |
+| `/pinkvalley` in a world, which is unchanged afterwards | passed (`WorldTest`) |
+| Panning, distance, songs, Ogg files | passed (`SoundTest`) |
+| 144 frames per second at 1440p on an RTX 5070 | passed on both (`SpeedTest`) |
+
+Both backends: `PV_BACKEND=vulkan ./gradlew runClientGameTest`, with `PV_SIZE=2560x1440` for the speed test.
 
 ## Next step
-1. Renderer (Blaze3D), sound, input
-2. Compare `A_NEW_DAY` and `MONONO` with GZDoom, then stop so the user can play
+1. The user plays milestone 2
+2. Milestone 3: HUD, messages, items, all weapons in `PP`
 
-## Renderer (milestone 2, in progress)
-- Done and tested on all 21 maps (`SceneTest`): `engine` package `view` turns a level into triangles (rooms, sky, sprites, models, wall marks, weapon, mirrors and portals).
-- Written, compiles, **never run yet**: `src/client/.../render/Painter.java`, `Pictures.java` and the shaders in `assets/pinkvalley/shaders/core`. No picture has been looked at.
-- Next: a full-screen play screen (35 tics per second, mouse every frame) that calls `Scene.tick/begin/view/shot/finish` and `Painter.draw`, then a client game test with screenshots of `a_new_day` and `monono` on OpenGL and Vulkan, then GZDoom reference pictures.
-- Still missing in the renderer: mirror shine (GZDoom's own mirror texture), marks that ride along with moving doors, sorting see-through walls by planes.
-- After that: sound, input, HUD and messages, empty dimension. `HAPPY` must not be playable before the changes of section 10 of the mission are in.
+## Known limits
+- Mirror shine, marks that ride along with moving doors, see-through walls sorted by their middle.
+- `HAPPY` must not be playable before the changes of section 10 of the mission are in (`Game.READY`).

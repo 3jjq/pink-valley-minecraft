@@ -11,3 +11,8 @@
 See section 10 of the brief. Not built yet.
 
 Checked and left as in the original: the hammer scene in `MONONO`. Ella is as tall as the adults (height 56, children have 20) and lives in her own house.
+
+## The port differs from the brief
+| What | Brief | Port | Why |
+|---|---|---|---|
+| Where it runs | An empty dimension `pinkvalley:valley` | A screen of its own that fills the window | No world has to be made to play from the title screen, and an open world just waits. `WorldTest` proves it is unchanged afterwards |
