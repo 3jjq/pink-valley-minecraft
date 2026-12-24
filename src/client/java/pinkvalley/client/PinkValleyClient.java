@@ -2,6 +2,7 @@ package pinkvalley.client;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.concurrent.CompletableFuture;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
@@ -16,10 +17,13 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import pinkvalley.loader.GameData;
 import pinkvalley.loader.LoadException;
 
 public final class PinkValleyClient implements ClientModInitializer {
 	static final Logger LOG = LoggerFactory.getLogger("pinkvalley");
+
+	private static CompletableFuture<Game.Original> original;
 
 	@Override
 	public void onInitializeClient() {
@@ -49,13 +53,16 @@ public final class PinkValleyClient implements ClientModInitializer {
 			}, Component.translatable("pinkvalley.notice.title"), Component.translatable("pinkvalley.notice.text"), Component.translatable("pinkvalley.notice.ok"), true));
 			return;
 		}
+		GameData data;
 		try {
-			Files.open();
+			data = Files.open();
 		} catch (LoadException e) {
 			LOG.warn("The original files can't be used: {}", e.getMessage());
 			mc.gui.setScreen(new AlertScreen(() -> mc.gui.setScreen(back), Component.translatable("pinkvalley.files.title"), Component.literal(e.getMessage())));
 			return;
 		}
-		mc.gui.setScreen(new AlertScreen(() -> mc.gui.setScreen(back), Component.translatable("pinkvalley.title"), Component.translatable("pinkvalley.unfinished")));
+		// Reading the scripts and pictures takes seconds, so Minecraft goes on meanwhile.
+		if (original == null || original.isCompletedExceptionally()) original = CompletableFuture.supplyAsync(() -> Game.Original.load(data));
+		PlayScreen.open(mc, back, "a_new_day", original);
 	}
 }

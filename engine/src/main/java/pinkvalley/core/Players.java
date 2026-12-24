@@ -20,7 +20,8 @@ public final class Players {
 		}
 		ZClass c = Scripts.current.get(type);
 		boolean fresh = old == null || old.player != p || p.playerstate != 0;
-		Actor a = Actor.create(level, c, at.x, at.y, Level.ON_FLOOR, false);
+		Actor a = fresh ? Actor.create(level, c, at.x, at.y, Level.ON_FLOOR, false) : old;
+		if (!fresh) arrive(level, a, at);
 		a.friendPlayer = 1;
 		a.player = p;
 		p.mo = a;
@@ -42,7 +43,6 @@ public final class Players {
 			p.readyWeapon = p.pendingWeapon;
 		} else {
 			WeaponSlots.SetupWeaponSlots(a);
-			a.ObtainInventory(old);
 		}
 		a.angle = a.prevAngle = at.angle;
 		a.pitch = a.prevPitch = a.roll = 0;
@@ -62,17 +62,40 @@ public final class Players {
 		p.vel = Vec2.ZERO;
 		a.ResetAirSupply(false);
 		layers(p);
-		if (old != null && !old.bDestroyed && old != a) {
-			for (Actor i = old.inv, next; i != null; i = next) {
-				next = i.inv;
-				i.Destroy();
-			}
-			old.player = null;
-			old.Destroy();
-		}
 		if (fresh) a.OnRespawn();
+		else {
+			for (Actor i = a.inv; i != null; i = i.inv) i.Travelled();
+			a.Travelled();
+		}
 		if (a.top() > a.ceilingZ) a.SetZ(a.ceilingZ - a.height);
 		return a;
+	}
+
+	/** The same pawn goes on in the next level, with everything the scripts changed about it. */
+	private static void arrive(Level level, Actor a, MapThing at) {
+		level.adopt(a);
+		a.target = a.lastEnemy = null;
+		a.vel = Vec3.ZERO;
+		a.pos = new Vec3(at.x, at.y, 0);
+		a.link();
+		Move.findFloorCeiling(a, 0);
+		a.SetZ(a.floorZ);
+		a.prev = a.pos;
+		a.teleported = true;
+		a.SetState(a.spawnState, false);
+		for (Actor i = a.inv; i != null; i = i.inv) {
+			level.adopt(i);
+			i.link();
+			Move.findFloorCeiling(i, Move.ONLY_SPAWN_POS);
+		}
+		PlayerInfo p = a.player;
+		p.attacker = p.poisoner = null;
+	}
+
+	/** Changes the weapon like the number keys (slot 0 to 9), or to the next (10) and previous (11) one. */
+	public static void pick(PlayerInfo p, int slot) {
+		Actor w = slot == 10 ? p.mo.PickNextWeapon() : slot == 11 ? p.mo.PickPrevWeapon() : p.mo.PickWeapon(slot, true);
+		if (w != null && p.playerstate == 0) p.mo.UseInventory(w);
 	}
 
 	/** Lifts the weapon again after a level change. */

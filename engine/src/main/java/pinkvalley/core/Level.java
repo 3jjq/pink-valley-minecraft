@@ -273,6 +273,13 @@ public class Level {
 		(t.justSpawned ? fresh : thinkers)[n].add(t);
 	}
 
+	/** Takes over something that already acted in another level. */
+	void adopt(Thinker t) {
+		t.level = this;
+		t.justSpawned = false;
+		thinkers[t.statnum].add(t);
+	}
+
 	/** All thinkers in the order they act. A copy, so the level may change meanwhile. */
 	public List<Thinker> all(int stat) {
 		List<Thinker> l = new ArrayList<>();
@@ -311,8 +318,24 @@ public class Level {
 		return l;
 	}
 
+	/** Leaves this level: loads the map in "leaveTo" and takes the player along. */
+	public Level next(GameData data, MapInfo mi) {
+		Actor a = Globals.players[0].mo;
+		// 2 = the levels are not connected, so keys and powers stay behind.
+		a.PlayerFinishLevel(2, 0);
+		a.unlink();
+		Level l = Globals.level = new Level(new MapLoader().load(data, leaveTo), mi.maps.get(leaveTo), skill);
+		l.onError = onError;
+		l.totaltime = totaltime;
+		Events.start(mi);
+		l.start(mi, a);
+		return l;
+	}
+
 	/** Fills the level and starts the player in it. */
-	public void start(MapInfo mi) {
+	public void start(MapInfo mi) { start(mi, null); }
+
+	private void start(MapInfo mi, Actor traveller) {
 		if (map.behavior != null) add(acs = new Acs(this, map.behavior));
 		Map<Integer, String[]> numbers = numbers(mi);
 		for (MapThing t : map.things) {
@@ -320,7 +343,7 @@ public class Level {
 			try {
 				if (what != null && what[0].equalsIgnoreCase("$player1start") && start == null) {
 					start = t;
-					Players.spawn(this, mi.playerClasses.getFirst(), t, null);
+					Players.spawn(this, mi.playerClasses.getFirst(), t, traveller);
 					if (acs != null) acs.startAll(Acs.ENTER, Globals.players[0].mo);
 				} else spawnThing(t, what);
 			} catch (RuntimeException | Error e) {

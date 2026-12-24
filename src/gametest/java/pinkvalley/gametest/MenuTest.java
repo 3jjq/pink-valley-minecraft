@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.screens.AlertScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import pinkvalley.client.PlayScreen;
 
 /** Notice, missing files, damaged file and good files, all through the real title screen. */
 public final class MenuTest implements FabricClientGameTest {
@@ -45,10 +46,10 @@ public final class MenuTest implements FabricClientGameTest {
 			c.clickScreenButton("gui.back");
 			System.setProperty("pinkvalley.dir", real);
 			c.waitForScreen(TitleScreen.class);
+			PlayScreen.byHand = true;
 			c.clickScreenButton("pinkvalley.title");
-			expect(c, "pinkvalley.title");
-			c.takeScreenshot("6-files-fine");
-			c.clickScreenButton("gui.back");
+			c.waitForScreen(PlayScreen.class);
+			c.setScreen(TitleScreen::new);
 		} catch (IOException e) {
 			throw new AssertionError(e);
 		} finally {

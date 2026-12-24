@@ -1,0 +1,125 @@
+package pinkvalley.client;
+
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.Map;
+import pinkvalley.client.render.Painter;
+import pinkvalley.core.Globals;
+import pinkvalley.core.Level;
+import pinkvalley.core.PlayerInfo;
+import pinkvalley.core.Players;
+import pinkvalley.loader.Defs;
+import pinkvalley.loader.GameData;
+import pinkvalley.loader.MapInfo;
+import pinkvalley.loader.Textures;
+import pinkvalley.script.Scripts;
+import pinkvalley.view.Looks;
+import pinkvalley.view.Rotations;
+import pinkvalley.view.Scene;
+import pinkvalley.view.View;
+
+/** The running game: the clock of 35 tics per second, the current level and its picture. */
+public final class Game implements AutoCloseable {
+	/** What is read from the original once and stays the same for every level. */
+	public record Original(GameData data, MapInfo maps, Looks looks, Rotations rotations) {
+		static Original load(GameData d) {
+			if (Scripts.current == null) Scripts.load(d);
+			Textures t = new Textures(d);
+			return new Original(d, new MapInfo(d.path("zmapinfo")), new Looks(t, new Defs(d, t)), new Rotations(t));
+		}
+	}
+
+	/** Levels that are finished. The others can't be entered yet. */
+	public static final Set<String> READY = Set.of("a_new_day", "monono");
+	private static final double TIC = 1 / 35.0;
+
+	private final Original original;
+	private final Painter painter;
+	private final Map<String, Integer> errors = new TreeMap<>();
+	private Level level;
+	private Scene scene;
+	private double waiting;
+
+	/** Mouse movement in degrees that no tic has used yet: left and down are positive. */
+	double turn, tilt;
+	int buttons, forward, side, slot = -1;
+	/** The next map, when it isn't ready to be played. */
+	String over;
+
+	Game(Original original, String map) {
+		this.original = original;
+		painter = new Painter(original.looks);
+		Globals.players[0] = null;
+		show(Level.open(original.data, original.maps, map, original.maps.skills.getFirst(), this::problem));
+	}
+
+	public Level level() { return level; }
+	public Map<String, Integer> errors() { return errors; }
+
+	private void problem(Throwable e) {
+		if (errors.merge(e.toString(), 1, Integer::sum) == 1) PinkValleyClient.LOG.error("Something in the level failed and was removed", e);
+	}
+
+	private void show(Level l) {
+		level = l;
+		scene = new Scene(l, Globals.players[0], original.looks, original.rotations, original.data);
+	}
+
+	/** Lets real time pass. True when at least one tic ran. */
+	boolean advance(double seconds) {
+		// After a long pause the game goes on where it was instead of racing to catch up.
+		waiting += Math.min(seconds, 0.25);
+		boolean ran = false;
+		while (waiting >= TIC && over == null) {
+			waiting -= TIC;
+			tick();
+			ran = true;
+		}
+		return ran;
+	}
+
+	/** One tic. */
+	public void tick() {
+		if (level.leaveTo != null) {
+			if (!READY.contains(level.leaveTo)) {
+				over = level.leaveTo;
+				return;
+			}
+			show(level.next(original.data, original.maps));
+		}
+		PlayerInfo p = Globals.players[0];
+		if (slot >= 0) Players.pick(p, slot);
+		slot = -1;
+		p.cmd.yaw = (int) Math.round(turn * 65536 / 360);
+		p.cmd.pitch = (int) Math.round(-tilt * 65536 / 360);
+		turn -= p.cmd.yaw * 360 / 65536.0;
+		tilt += p.cmd.pitch * 360 / 65536.0;
+		p.cmd.forwardmove = forward;
+		p.cmd.sidemove = side;
+		p.cmd.buttons = buttons;
+		level.tick();
+		scene.tick();
+	}
+
+	public Painter draw(int width, int height) {
+		double t = Math.clamp(waiting / TIC, 0, 1);
+		scene.begin(t);
+		try {
+			View v = scene.view(turn, tilt);
+			painter.draw(scene, v, scene.things.hands(Globals.players[0], t, width, height), width, height, t);
+		} finally {
+			scene.finish();
+		}
+		return painter;
+	}
+
+	// For the tests.
+	public double yaw() { return Globals.players[0].mo.angle; }
+	public void face(double yaw, double pitch) {
+		Globals.players[0].mo.angle = yaw;
+		Globals.players[0].mo.pitch = pitch;
+	}
+	public void go(String map) { level.leaveTo = map; }
+
+	@Override public void close() { painter.close(); }
+}

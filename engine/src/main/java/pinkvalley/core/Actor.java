@@ -71,6 +71,12 @@ public class Actor extends Actions {
 	public void GiveDefaultInventory() {}
 	public void ObtainInventory(Actor from) {}
 	public void OnRespawn() {}
+	public void PlayerFinishLevel(int mode, int flags) {}
+	public void Travelled() {}
+	public Actor PickWeapon(int slot, boolean checkammo) { return null; }
+	public Actor PickNextWeapon() { return null; }
+	public Actor PickPrevWeapon() { return null; }
+	public boolean UseInventory(Actor item) { return false; }
 	public boolean ResetAirSupply(boolean gasp) { return false; }
 	public void BringUpWeapon() {}
 	public void DropWeapon() {}

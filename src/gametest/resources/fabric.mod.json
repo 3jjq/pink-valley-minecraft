@@ -3,6 +3,6 @@
 	"id": "pinkvalley-gametest",
 	"version": "1",
 	"environment": "client",
-	"entrypoints": { "fabric-client-gametest": ["pinkvalley.gametest.MenuTest"] },
+	"entrypoints": { "fabric-client-gametest": ["pinkvalley.gametest.MenuTest", "pinkvalley.gametest.PictureTest"] },
 	"depends": { "pinkvalley": "*" }
 }
