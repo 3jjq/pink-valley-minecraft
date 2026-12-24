@@ -11,8 +11,10 @@ public final class SoundDefs {
 	public static final class Sound {
 		public String lump;
 		public List<String> random;
-		public double volume = 1, pitchMin = 1, pitchMax = 1, rolloffMin, rolloffMax, attenuation = 1;
+		public double volume = 1, pitchMin, pitchMax, rolloffMin, rolloffMax, attenuation = 1;
+		/** How many may play within "range" of each other. 0 = any number, -1 = ask the sound behind a random or other name. */
 		public int limit = 2;
+		public double range = 256;
 		public String singular;
 	}
 
@@ -20,6 +22,8 @@ public final class SoundDefs {
 	private final GameData data;
 	/** Random pitch range in ZDoom's units; 0 = off. */
 	public int pitchShift;
+	/** Up to "near" a sound has its full volume, from "far" on it is silent. */
+	public double near, far;
 
 	public SoundDefs(GameData data, String... texts) {
 		this.data = data;
@@ -49,6 +53,7 @@ public final class SoundDefs {
 					Sound q = sound(s.next());
 					q.lump = null;
 					q.random = new ArrayList<>();
+					q.limit = -1;
 					s.expect("{");
 					while (!s.accept("}")) q.random.add(s.next());
 				}
@@ -56,11 +61,12 @@ public final class SoundDefs {
 					Sound q = sound(s.next());
 					q.lump = null;
 					q.random = new ArrayList<>(List.of(s.next()));
+					q.limit = -1;
 				}
 				case "$playersound" -> { String c = s.next(), g = s.next(), n = s.next(); alias(c, g, n, s.next(), true); }
 				case "$playersounddup", "$playeralias" -> { String c = s.next(), g = s.next(), n = s.next(); alias(c, g, n, s.next(), key.equals("$playersound")); }
 				case "$playercompat" -> { String c = s.next(), g = s.next(), n = s.next(); sound(s.next()).random = List.of("player/" + c + "/" + g + "/" + n); }
-				case "$limit" -> { Sound q = sound(s.next()); q.limit = s.integer(); if (s.sameLine()) s.number(); }
+				case "$limit" -> { Sound q = sound(s.next()); q.limit = s.integer(); if (s.sameLine()) q.range = s.number(); }
 				case "$volume" -> sound(s.next()).volume = s.number();
 				case "$attenuation" -> sound(s.next()).attenuation = s.number();
 				case "$singular" -> { String n = s.next(); sound(n).singular = n; }
@@ -71,7 +77,8 @@ public final class SoundDefs {
 					String n = s.next();
 					if (Character.isLetter(s.peek().charAt(0))) s.next();
 					double a = s.number(), b = s.number();
-					if (!n.equals("*")) { Sound q = sound(n); q.rolloffMin = a; q.rolloffMax = b; }
+					if (n.equals("*")) { near = a; far = b; }
+					else { Sound q = sound(n); q.rolloffMin = a; q.rolloffMax = b; }
 				}
 				case "$musicvolume" -> { s.next(); s.next(); }
 				case "$musicalias", "$mididevice" -> { while (s.sameLine()) s.next(); }
@@ -84,6 +91,7 @@ public final class SoundDefs {
 					Sound q = sound(k);
 					q.lump = s.next();
 					q.random = null;
+					if (q.limit < 0) q.limit = 2;
 				}
 			}
 		}
@@ -92,7 +100,7 @@ public final class SoundDefs {
 	private void alias(String c, String g, String n, String target, boolean lump) {
 		Sound q = sound("player/" + c + "/" + g + "/" + n);
 		if (lump) { q.lump = target; q.random = null; }
-		else { q.lump = null; q.random = List.of(target); }
+		else { q.lump = null; q.random = List.of(target); q.limit = -1; }
 	}
 
 	/** Null when the name is neither defined nor a lump. Undefined names fall back to the lump itself, as in ZDoom. */
@@ -100,6 +108,8 @@ public final class SoundDefs {
 		if (name == null || name.isEmpty() || name.equalsIgnoreCase("none")) return null;
 		Sound q = sounds.get(name.toLowerCase(Locale.ROOT));
 		if (q != null) return q;
+		// The Pink Valley has one player class with GZDoom's default voice.
+		if (name.startsWith("*")) return playerSound("player", "male", name);
 		if (lump(name) == null) return null;
 		q = sound(name);
 		q.lump = name;
@@ -121,6 +131,22 @@ public final class SoundDefs {
 		String n = name.length() > 8 ? name.substring(0, 8) : name;
 		Lump l = data.find(n, Lump.Ns.SOUNDS);
 		return l != null ? l : data.find(n);
+	}
+
+	/** A song by its lump name; only the first 8 letters count. */
+	public Lump music(String name) {
+		String n = name.length() > 8 ? name.substring(0, 8) : name;
+		Lump l = data.find(n, Lump.Ns.MUSIC);
+		return l != null ? l : data.find(n);
+	}
+
+	/** GZDoom's own list first, then the one of the PK3. */
+	public static SoundDefs load(GameData data) {
+		try (var in = SoundDefs.class.getResourceAsStream("/gzdoom/sndinfo.txt")) {
+			return new SoundDefs(data, new String(in.readAllBytes(), java.nio.charset.StandardCharsets.ISO_8859_1), data.find("SNDINFO").text());
+		} catch (java.io.IOException e) {
+			throw new LoadException("GZDoom's sound list is missing in the mod", e);
+		}
 	}
 
 	public Map<String, Sound> all() { return sounds; }

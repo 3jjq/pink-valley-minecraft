@@ -3,7 +3,6 @@ package pinkvalley.loader;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -48,8 +47,7 @@ class DefinitionsTest {
 	@Test
 	void everySoundDecodes() throws Exception {
 		GameData data = Original.data();
-		String base = new String(getClass().getResourceAsStream("/gzdoom/sndinfo.txt").readAllBytes(), StandardCharsets.ISO_8859_1);
-		SoundDefs defs = new SoundDefs(data, base, data.find("SNDINFO").text());
+		SoundDefs defs = SoundDefs.load(data);
 		List<String> noLump = Collections.synchronizedList(new ArrayList<>()), bad = Collections.synchronizedList(new ArrayList<>());
 		for (Map.Entry<String, SoundDefs.Sound> e : defs.all().entrySet()) if (e.getValue().lump != null && defs.lump(e.getValue().lump) == null) noLump.add(e.getKey() + "=" + e.getValue().lump);
 		double[] total = new double[1];

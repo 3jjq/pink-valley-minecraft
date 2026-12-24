@@ -35,22 +35,55 @@ public record Audio(short[] samples, int channels, int rate) {
 		return new Audio(o, 1, rate);
 	}
 
+	/** A long song piece by piece, so that it can start before all of it is decoded. */
+	public static final class Song {
+		private final byte[] data;
+		private final Audio whole;
+		private Bitstream in;
+		private Decoder decoder;
+
+		public Song(byte[] d, OggDecoder ogg) {
+			data = d;
+			// Only the many MP3 songs are long.
+			whole = isOgg(d) || d[0] == 'R' || d[0] == 3 ? decode(d, ogg) : null;
+			rewind();
+		}
+
+		public void rewind() {
+			in = new Bitstream(new ByteArrayInputStream(data));
+			decoder = new Decoder();
+		}
+
+		/** Null at the end. */
+		public Audio next() {
+			if (whole != null) {
+				if (in == null) return null;
+				in = null;
+				return whole;
+			}
+			try {
+				Header h = in.readFrame();
+				if (h == null) return null;
+				SampleBuffer b = (SampleBuffer) decoder.decodeFrame(h, in);
+				in.closeFrame();
+				return new Audio(Arrays.copyOf(b.getBuffer(), b.getBufferLength()), b.getChannelCount(), b.getSampleFrequency());
+			} catch (JavaLayerException | ArrayIndexOutOfBoundsException e) {
+				// What comes after a damaged spot is lost, as at the end of the file.
+				return null;
+			}
+		}
+	}
+
 	private static Audio mp3(byte[] d) {
 		short[] out = new short[1 << 16];
 		int n = 0, ch = 0, rate = 0;
-		try {
-			Bitstream in = new Bitstream(new ByteArrayInputStream(d));
-			Decoder dec = new Decoder();
-			for (Header h; (h = in.readFrame()) != null; in.closeFrame()) {
-				SampleBuffer b = (SampleBuffer) dec.decodeFrame(h, in);
-				if (ch == 0) { ch = b.getChannelCount(); rate = b.getSampleFrequency(); }
-				int len = b.getBufferLength();
-				if (n + len > out.length) out = Arrays.copyOf(out, Math.max(out.length * 2, n + len));
-				System.arraycopy(b.getBuffer(), 0, out, n, len);
-				n += len;
-			}
-		} catch (JavaLayerException | ArrayIndexOutOfBoundsException e) {
-			if (n == 0) throw new LoadException("Damaged MP3", e);
+		Song song = new Song(d, null);
+		for (Audio a; (a = song.next()) != null;) {
+			if (ch == 0) { ch = a.channels; rate = a.rate; }
+			int len = a.samples.length;
+			if (n + len > out.length) out = Arrays.copyOf(out, Math.max(out.length * 2, n + len));
+			System.arraycopy(a.samples, 0, out, n, len);
+			n += len;
 		}
 		if (n == 0) throw new LoadException("Unknown sound format");
 		return new Audio(Arrays.copyOf(out, n), ch, rate);

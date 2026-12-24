@@ -8,9 +8,12 @@ import pinkvalley.core.Globals;
 import pinkvalley.core.Level;
 import pinkvalley.core.PlayerInfo;
 import pinkvalley.core.Players;
+import pinkvalley.core.Sounds;
+import pinkvalley.core.Speaker;
 import pinkvalley.loader.Defs;
 import pinkvalley.loader.GameData;
 import pinkvalley.loader.MapInfo;
+import pinkvalley.loader.SoundDefs;
 import pinkvalley.loader.Textures;
 import pinkvalley.script.Scripts;
 import pinkvalley.view.Looks;
@@ -21,11 +24,11 @@ import pinkvalley.view.View;
 /** The running game: the clock of 35 tics per second, the current level and its picture. */
 public final class Game implements AutoCloseable {
 	/** What is read from the original once and stays the same for every level. */
-	public record Original(GameData data, MapInfo maps, Looks looks, Rotations rotations) {
+	public record Original(GameData data, MapInfo maps, Looks looks, Rotations rotations, SoundDefs sounds) {
 		static Original load(GameData d) {
 			if (Scripts.current == null) Scripts.load(d);
 			Textures t = new Textures(d);
-			return new Original(d, new MapInfo(d.path("zmapinfo")), new Looks(t, new Defs(d, t)), new Rotations(t));
+			return new Original(d, new MapInfo(d.path("zmapinfo")), new Looks(t, new Defs(d, t)), new Rotations(t), SoundDefs.load(d));
 		}
 	}
 
@@ -35,6 +38,8 @@ public final class Game implements AutoCloseable {
 
 	private final Original original;
 	private final Painter painter;
+	private final SoundCard card;
+	private final Speaker speaker;
 	private final Map<String, Integer> errors = new TreeMap<>();
 	private Level level;
 	private Scene scene;
@@ -49,6 +54,9 @@ public final class Game implements AutoCloseable {
 	Game(Original original, String map) {
 		this.original = original;
 		painter = new Painter(original.looks);
+		card = new SoundCard(original.sounds, PlayScreen.byHand);
+		speaker = new Speaker(original.sounds, card);
+		Sounds.out = speaker;
 		open(map);
 	}
 
@@ -84,6 +92,7 @@ public final class Game implements AutoCloseable {
 				over = level.leaveTo;
 				return;
 			}
+			speaker.reset();
 			show(level.next(original.data, original.maps));
 		}
 		PlayerInfo p = Globals.players[0];
@@ -98,6 +107,14 @@ public final class Game implements AutoCloseable {
 		p.cmd.buttons = buttons;
 		level.tick();
 		scene.tick();
+	}
+
+	/** Every frame. "paused": the song goes on, as in the original's menu. "away": the window isn't in front, all is silent. */
+	public void hear(double loud, double music, boolean paused, boolean away) {
+		card.loud = loud;
+		card.music = music * speaker.musicVolume();
+		card.hold = away;
+		speaker.update(Globals.players[0].camera, paused);
 	}
 
 	public Painter draw(int width, int height) {
@@ -118,13 +135,20 @@ public final class Game implements AutoCloseable {
 		Globals.players[0].mo.angle = yaw;
 		Globals.players[0].mo.pitch = pitch;
 	}
+	public Speaker speaker() { return speaker; }
+	/** The next moments of the sound, left and right taking turns. */
+	public float[] listen(int frames) { return card.hear(frames); }
 	/** A camera that replaces the player's eyes. */
 	public View camera;
 	/** Starts a new game in any level. */
 	public void open(String map) {
 		Globals.players[0] = null;
+		speaker.reset();
 		show(Level.open(original.data, original.maps, map, original.maps.skills.getFirst(), this::problem));
 	}
 
-	@Override public void close() { painter.close(); }
+	@Override public void close() {
+		painter.close();
+		card.close();
+	}
 }

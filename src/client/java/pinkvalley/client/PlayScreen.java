@@ -15,6 +15,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundSource;
 import pinkvalley.client.render.Painter;
 
 /** The game fills the whole window. Escape pauses it. */
@@ -72,6 +73,9 @@ public final class PlayScreen extends Screen {
 		InputConstants.grabOrReleaseMouse(minecraft.getWindow(), on ? HIDDEN : NORMAL, mouseX, mouseY);
 	}
 
+	/** Minecraft's own music waits until the game is over. */
+	@Override public void tick() { minecraft.getMusicManager().stopPlaying(); }
+
 	@Override public boolean shouldCloseOnEsc() { return false; }
 	@Override public void extractBackground(GuiGraphicsExtractor g, int x, int y, float a) {}
 
@@ -99,6 +103,7 @@ public final class PlayScreen extends Screen {
 			finish(new AlertScreen(() -> minecraft.gui.setScreen(back), Component.translatable("pinkvalley.title"), Component.translatable("pinkvalley.unfinished")));
 			return;
 		}
+		game.hear(minecraft.options.getFinalSoundSourceVolume(SoundSource.MASTER), minecraft.options.getFinalSoundSourceVolume(SoundSource.MUSIC), paused, !byHand && !minecraft.isWindowActive());
 		var window = minecraft.getWindow();
 		Painter p = game.draw(window.getWidth(), window.getHeight());
 		// The rows of a render target start at the bottom.
